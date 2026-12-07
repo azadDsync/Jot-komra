@@ -560,7 +560,6 @@ export function KomraWorkspace() {
                 key={activeItem.id}
                 deckItem={activeItem}
                 onRenameDeck={(id, title) => void handleRenameItem(id, title)}
-                onPrintDeck={() => setPrintItem(activeItem)}
               />
             )
           ) : (

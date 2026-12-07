@@ -6,20 +6,17 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
-  Download,
   Edit3,
   FileStack,
   Layers,
   Play,
   Plus,
-  Printer,
   RotateCcw,
   Search,
   Sparkles,
   Trash2,
 } from "lucide-react";
 import { db } from "@/lib/db";
-import { exportDeckAsCsv } from "@/lib/exporters";
 import {
   DEFAULT_DECK_STYLE,
   FONT_FAMILY_OPTIONS,
@@ -56,7 +53,6 @@ import { FlashcardSideEditor } from "./FlashcardSideEditor";
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
   onRenameDeck: (id: string, title: string) => void;
-  onPrintDeck?: () => void;
 }
 
 const RATING_BUTTONS: {
@@ -111,7 +107,6 @@ function formatNextDueLabel(nextReviewDate: number, nowMs: number): string {
 export function DeckWorkspace({
   deckItem,
   onRenameDeck,
-  onPrintDeck,
 }: DeckWorkspaceProps) {
   const rawCards = useLiveQuery(
     () => db.flashcards.where("deckId").equals(deckItem.id).toArray(),
@@ -728,7 +723,10 @@ export function DeckWorkspace({
   return (
     <div className="komra-scroll h-full w-full overflow-y-auto">
       <div className="mx-auto max-w-[920px] px-5 py-8 sm:px-10">
-        <div className="flex flex-col gap-3.5">
+        <div
+          className="flex flex-col gap-4 border-b pb-5"
+          style={{ borderColor: "var(--komra-border)" }}
+        >
           <div className="min-w-0">
             <input
               value={isEditingTitle ? titleDraft : deckItem.title}
@@ -749,150 +747,77 @@ export function DeckWorkspace({
               aria-label="Deck title"
               className="w-full bg-transparent text-[26px] font-bold tracking-tight text-[var(--komra-text-primary)] outline-none sm:text-[30px]"
             />
+            <div
+              className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px]"
+              style={{ color: "var(--komra-text-muted)" }}
+            >
+              <span
+                className={
+                  dueCards.length > 0
+                    ? "font-medium text-emerald-600 dark:text-emerald-400"
+                    : ""
+                }
+              >
+                {dueCards.length} due
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{cards.length} total</span>
+              <span aria-hidden="true">·</span>
+              <span>{masteredCount} long-term</span>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => startStudySession(false)}
-              disabled={dueCards.length === 0}
-              className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors ${
-                dueCards.length > 0
-                  ? "bg-[var(--komra-accent)] text-white hover:bg-[var(--komra-accent-hover)]"
-                  : "cursor-not-allowed border border-[var(--komra-border)] text-[var(--komra-text-muted)] opacity-60"
-              }`}
-            >
-              <Play size={14} fill="currentColor" />
-              Study Due ({dueCards.length})
-            </button>
-
-            {cards.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => startStudySession(true)}
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                onClick={() => startStudySession(false)}
+                disabled={dueCards.length === 0}
+                className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                  dueCards.length > 0
+                    ? "bg-[var(--komra-accent)] text-white hover:bg-[var(--komra-accent-hover)]"
+                    : "cursor-not-allowed border border-[var(--komra-border)] text-[var(--komra-text-muted)] opacity-60"
+                }`}
               >
-                <Sparkles size={14} className="text-[var(--komra-accent)]" />
-                Practice All
+                <Play size={13} fill="currentColor" />
+                Study Due ({dueCards.length})
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={openAddCard}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
-            >
-              <Plus size={14} />
-              Add Card
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowBulkModal(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
-            >
-              <FileStack size={14} className="text-emerald-500" />
-              Bulk Add
-            </button>
-
-            <DeckTypographyPopover
-              style={deckStyle}
-              onChange={handleChangeDeckStyle}
-            />
-
-            {cards.length > 0 && (
-              <>
-                {onPrintDeck && (
-                  <button
-                    type="button"
-                    onClick={onPrintDeck}
-                    title="Print flashcards with cutting guides"
-                    className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
-                  >
-                    <Printer size={14} className="text-[var(--komra-accent)]" />
-                    Print Cards
-                  </button>
-                )}
-
+              {cards.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => void exportDeckAsCsv(deckItem)}
-                  className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                  onClick={() => startStudySession(true)}
+                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
                 >
-                  <Download size={14} />
-                  Export CSV
+                  <Sparkles size={14} className="text-[var(--komra-accent)]" />
+                  Practice All
                 </button>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="mt-6 grid grid-cols-3 gap-3">
-          <div
-            style={{
-              backgroundColor: "var(--komra-bg-secondary)",
-              borderColor: "var(--komra-border)",
-            }}
-            className="rounded-xl border p-4"
-          >
-            <div
-              className="text-[11.5px] font-medium"
-              style={{ color: "var(--komra-text-secondary)" }}
-            >
-              Due Today
+              )}
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-[24px] font-bold text-emerald-500">
-                {dueCards.length}
-              </span>
-              <span
-                className="text-[11.5px]"
-                style={{ color: "var(--komra-text-muted)" }}
+
+            <div className="flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={openAddCard}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
               >
-                ready now
-              </span>
-            </div>
-          </div>
+                <Plus size={14} />
+                Add Card
+              </button>
 
-          <div
-            style={{
-              backgroundColor: "var(--komra-bg-secondary)",
-              borderColor: "var(--komra-border)",
-            }}
-            className="rounded-xl border p-4"
-          >
-            <div
-              className="text-[11.5px] font-medium"
-              style={{ color: "var(--komra-text-secondary)" }}
-            >
-              Total Cards
-            </div>
-            <div
-              className="mt-1 text-[24px] font-bold"
-              style={{ color: "var(--komra-text-primary)" }}
-            >
-              {cards.length}
-            </div>
-          </div>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(true)}
+                className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+              >
+                <FileStack size={14} />
+                Bulk Add
+              </button>
 
-          <div
-            style={{
-              backgroundColor: "var(--komra-bg-secondary)",
-              borderColor: "var(--komra-border)",
-            }}
-            className="rounded-xl border p-4"
-          >
-            <div
-              className="text-[11.5px] font-medium"
-              style={{ color: "var(--komra-text-secondary)" }}
-            >
-              Long-Term (1d+)
-            </div>
-            <div
-              className="mt-1 text-[24px] font-bold"
-              style={{ color: "var(--komra-text-primary)" }}
-            >
-              {masteredCount}
+              <DeckTypographyPopover
+                style={deckStyle}
+                onChange={handleChangeDeckStyle}
+              />
             </div>
           </div>
         </div>

@@ -48,17 +48,10 @@ export function DeckTypographyPopover({
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Customize card font, text size & alignment"
-        className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+        className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
       >
-        <Type size={14} className="text-[var(--komra-accent)]" />
+        <Type size={14} />
         <span>Aa</span>
-        <span
-          className="hidden text-[11px] sm:inline"
-          style={{ color: "var(--komra-text-muted)" }}
-        >
-          {FONT_FAMILY_OPTIONS.find((f) => f.id === style.fontFamily)?.label} ·{" "}
-          {style.fontSize.toUpperCase()}
-        </span>
       </button>
 
       {open && (
