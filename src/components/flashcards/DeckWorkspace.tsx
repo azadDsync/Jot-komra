@@ -728,12 +728,8 @@ export function DeckWorkspace({
   return (
     <div className="komra-scroll h-full w-full overflow-y-auto">
       <div className="mx-auto max-w-[920px] px-5 py-8 sm:px-10">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium text-emerald-500">
-              <Layers size={14} />
-              <span>FSRS Spaced Repetition Deck</span>
-            </div>
+        <div className="flex flex-col gap-3.5">
+          <div className="min-w-0">
             <input
               value={isEditingTitle ? titleDraft : deckItem.title}
               onFocus={() => {
@@ -755,7 +751,7 @@ export function DeckWorkspace({
             />
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => startStudySession(false)}
