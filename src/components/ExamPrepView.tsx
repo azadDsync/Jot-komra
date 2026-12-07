@@ -239,7 +239,7 @@ export function ExamPrepView({
             <button
               type="button"
               onClick={() => setShowCreateForm((v) => !v)}
-              className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-3.5 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--komra-accent-hover)]"
+              className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold"
             >
               <Plus size={14} />
               Add Exam
@@ -423,7 +423,7 @@ export function ExamPrepView({
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
+                className="komra-btn-primary rounded-lg px-4 py-1.5 text-[12.5px] font-semibold"
               >
                 Save Exam Plan
               </button>
@@ -524,7 +524,7 @@ export function ExamPrepView({
                       }
                       className={`flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold transition-colors ${
                         examScope.dueCards.length > 0
-                          ? "bg-[var(--komra-accent)] text-white hover:bg-[var(--komra-accent-hover)]"
+                          ? "komra-btn-primary"
                           : "cursor-not-allowed border border-[var(--komra-border)] text-[var(--komra-text-muted)] opacity-60"
                       }`}
                     >

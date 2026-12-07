@@ -23,6 +23,7 @@ import type {
   ReadingPreferences,
   ReadingWidth,
   ThemeMode,
+  UiStyleMode,
   Workspace,
 } from "@/lib/types";
 import { downloadTextFile } from "@/lib/exporters";
@@ -96,6 +97,34 @@ function formatBytes(bytes: number): string {
   return `${(mb / 1024).toFixed(2)} GB`;
 }
 
+const UI_STYLE_OPTIONS: {
+  id: UiStyleMode;
+  name: string;
+  subtitle: string;
+  badge?: string;
+  swatches: [string, string, string];
+}[] = [
+  {
+    id: "notebook",
+    name: "Notebook",
+    subtitle: "Ivory paper, mint sidebar & tactile tabs",
+    badge: "Default",
+    swatches: ["#A8DCC9", "#FFF8E7", "#F4D86C"],
+  },
+  {
+    id: "studio",
+    name: "Soft Studio",
+    subtitle: "Warm editorial indigo & slate surfaces",
+    swatches: ["#EEF2FF", "#F8FAFC", "#4F46E5"],
+  },
+  {
+    id: "simple",
+    name: "Simple (Legacy)",
+    subtitle: "Classic crisp minimalist Komra UI",
+    swatches: ["#F5F5F7", "#FFFFFF", "#1E96EB"],
+  },
+];
+
 function SettingsModalInner({
   workspace,
   readingPrefs = DEFAULT_READING_PREFERENCES,
@@ -106,7 +135,8 @@ function SettingsModalInner({
   onClose,
   onWorkspaceRestored,
 }: Omit<SettingsModalProps, "isOpen">) {
-  const { themeMode, setThemeMode } = useTheme();
+  const { themeMode, setThemeMode, uiStyle, setUiStyle } = useTheme();
+  const isNotebook = uiStyle === "notebook";
   const [activeTab, setActiveTab] = useState<SettingsTab>("appearance");
   const [openedNowMs] = useState(() => Date.now());
   const [wsNameDraft, setWsNameDraft] = useState(workspace?.name ?? "");
@@ -227,19 +257,16 @@ function SettingsModalInner({
         aria-modal="true"
         aria-label="Komra Settings"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: "var(--komra-bg-elevated)",
-          borderColor: "var(--komra-border-strong)",
-          boxShadow: "var(--komra-shadow-popover)",
-        }}
-        className="flex h-[min(620px,88vh)] w-[min(860px,95vw)] overflow-hidden rounded-2xl border"
+        className="komra-popover komra-anim-pop flex h-[min(640px,88vh)] w-[min(880px,95vw)] overflow-hidden rounded-2xl"
       >
         <div
           style={{
-            backgroundColor: "var(--komra-bg-secondary)",
+            backgroundColor: "var(--komra-bg-sidebar)",
             borderColor: "var(--komra-border)",
           }}
-          className="flex w-52 shrink-0 flex-col border-r p-3 sm:w-60"
+          className={`flex w-52 shrink-0 flex-col p-3 sm:w-60 ${
+            isNotebook ? "border-r-[1.5px]" : "border-r"
+          }`}
         >
           <div className="mb-4 flex items-center gap-2 px-2 pt-1">
             <KomraLogo size={18} />
@@ -276,15 +303,23 @@ function SettingsModalInner({
                             setWsNameDraft(workspace?.name ?? "");
                           }
                         }}
-                        style={{
-                          backgroundColor: active
-                            ? "var(--komra-bg-active)"
-                            : "transparent",
-                          color: active
-                            ? "var(--komra-text-primary)"
-                            : "var(--komra-text-secondary)",
-                        }}
-                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
+                        style={
+                          isNotebook
+                            ? undefined
+                            : {
+                                backgroundColor: active
+                                  ? "var(--komra-bg-active)"
+                                  : "transparent",
+                                color: active
+                                  ? "var(--komra-text-primary)"
+                                  : "var(--komra-text-secondary)",
+                              }
+                        }
+                        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-medium transition-all ${
+                          active
+                            ? "komra-nav-active"
+                            : "text-[var(--komra-text-secondary)] hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+                        }`}
                       >
                         {nav.icon}
                         <span>{nav.label}</span>
@@ -308,9 +343,9 @@ function SettingsModalInner({
           </button>
 
           {activeTab === "appearance" && (
-            <div className="max-w-[520px]">
+            <div className="max-w-[560px]">
               <h2
-                className="text-[18px] font-semibold"
+                className="text-[18px] font-bold"
                 style={{ color: "var(--komra-text-primary)" }}
               >
                 Appearance settings
@@ -319,13 +354,100 @@ function SettingsModalInner({
                 className="mt-1 text-[13px]"
                 style={{ color: "var(--komra-text-secondary)" }}
               >
-                Customize your Komra workspace look across editors, canvases,
-                and flashcard decks.
+                Customize Komra&apos;s interface style, colour mode, and reading
+                comfort across editors and study sessions.
               </p>
+
+              {/* UI Theme Style Selector (Notebook / Soft Studio / Simple Legacy) */}
+              <div
+                className="mt-5 border-t pt-5"
+                style={{ borderColor: "var(--komra-border-soft)" }}
+              >
+                <div className="mb-3">
+                  <div
+                    className="text-[13.5px] font-semibold"
+                    style={{ color: "var(--komra-text-primary)" }}
+                  >
+                    Interface UI style
+                  </div>
+                  <div
+                    className="text-[12px]"
+                    style={{ color: "var(--komra-text-muted)" }}
+                  >
+                    Switch live between the Notebook UI Kit, Soft Studio, or classic Simple UI
+                  </div>
+                </div>
+
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  {UI_STYLE_OPTIONS.map((option) => {
+                    const active = uiStyle === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setUiStyle(option.id)}
+                        style={{
+                          backgroundColor: active
+                            ? "var(--komra-bg-active)"
+                            : "var(--komra-bg-primary)",
+                          borderColor: active
+                            ? "var(--komra-border-strong)"
+                            : "var(--komra-border)",
+                          boxShadow:
+                            active && isNotebook
+                              ? "var(--komra-shadow-offset-sm)"
+                              : undefined,
+                        }}
+                        className={`flex flex-col items-start rounded-xl p-3 text-left transition-all ${
+                          isNotebook || active ? "border-[1.5px]" : "border"
+                        } hover:border-[var(--komra-accent)]`}
+                      >
+                        <div className="mb-2 flex w-full items-center justify-between">
+                          <div className="flex items-center -space-x-1">
+                            {option.swatches.map((hex, si) => (
+                              <span
+                                key={si}
+                                className="h-4 w-4 rounded-full border"
+                                style={{
+                                  backgroundColor: hex,
+                                  borderColor: "var(--komra-border-strong)",
+                                }}
+                              />
+                            ))}
+                          </div>
+                          {option.badge && (
+                            <span
+                              style={{
+                                backgroundColor: "var(--komra-mint)",
+                                color: "var(--komra-text-primary)",
+                              }}
+                              className="komra-pill rounded-full px-1.5 py-0.2 text-[9.5px] font-bold"
+                            >
+                              {option.badge}
+                            </span>
+                          )}
+                        </div>
+                        <div
+                          className="text-[13px] font-bold"
+                          style={{ color: "var(--komra-text-primary)" }}
+                        >
+                          {option.name}
+                        </div>
+                        <div
+                          className="mt-0.5 text-[11px] leading-snug"
+                          style={{ color: "var(--komra-text-secondary)" }}
+                        >
+                          {option.subtitle}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
               <div
                 className="mt-6 border-t pt-5"
-                style={{ borderColor: "var(--komra-border)" }}
+                style={{ borderColor: "var(--komra-border-soft)" }}
               >
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div>
@@ -357,16 +479,10 @@ function SettingsModalInner({
                           key={mode}
                           type="button"
                           onClick={() => setThemeMode(mode)}
-                          style={{
-                            backgroundColor: active
-                              ? "var(--komra-bg-elevated)"
-                              : "transparent",
-                            color: active
-                              ? "var(--komra-text-primary)"
-                              : "var(--komra-text-secondary)",
-                          }}
                           className={`rounded-md px-3 py-1 text-[12.5px] font-medium capitalize transition-all ${
-                            active ? "shadow-xs" : ""
+                            active
+                              ? "komra-tab-active"
+                              : "text-[var(--komra-text-secondary)] hover:text-[var(--komra-text-primary)]"
                           }`}
                         >
                           {mode}
@@ -640,7 +756,7 @@ function SettingsModalInner({
                   />
                   <button
                     type="submit"
-                    className="rounded-lg bg-[var(--komra-accent)] px-4 py-2 text-[13px] font-medium text-white hover:bg-[var(--komra-accent-hover)]"
+                    className="komra-btn-primary rounded-lg px-4 py-2 text-[13px] font-semibold"
                   >
                     Save
                   </button>

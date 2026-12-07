@@ -7,24 +7,35 @@ import React, {
   useEffect,
   useSyncExternalStore,
 } from "react";
-import type { ThemeMode } from "@/lib/types";
-import { getThemePreference, savePreference } from "@/lib/workspace-actions";
+import type { ThemeMode, UiStyleMode } from "@/lib/types";
+import {
+  getThemePreference,
+  getUiStylePreference,
+  resolveUiStyleMode,
+  savePreference,
+  saveUiStylePreference,
+} from "@/lib/workspace-actions";
 
 interface ThemeContextValue {
   themeMode: ThemeMode;
   resolvedTheme: "light" | "dark";
+  uiStyle: UiStyleMode;
   setThemeMode: (mode: ThemeMode) => void;
+  setUiStyle: (style: UiStyleMode) => void;
   toggleTheme: () => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   themeMode: "system",
-  resolvedTheme: "dark",
+  resolvedTheme: "light",
+  uiStyle: "notebook",
   setThemeMode: () => {},
+  setUiStyle: () => {},
   toggleTheme: () => {},
 });
 
 const THEME_EVENT = "komra:themechange";
+const UI_STYLE_EVENT = "komra:uistylechange";
 
 function readThemeModeSnapshot(): ThemeMode {
   const saved = window.localStorage.getItem("komra:theme");
@@ -38,17 +49,25 @@ function getServerThemeMode(): ThemeMode {
   return "system";
 }
 
+function readUiStyleSnapshot(): UiStyleMode {
+  return resolveUiStyleMode(window.localStorage.getItem("komra:ui"));
+}
+
+function getServerUiStyle(): UiStyleMode {
+  return "notebook";
+}
+
 function readSystemThemeSnapshot(): "light" | "dark" {
   if (window.matchMedia) {
     return window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "dark"
       : "light";
   }
-  return "dark";
+  return "light";
 }
 
 function getServerSystemTheme(): "light" | "dark" {
-  return "dark";
+  return "light";
 }
 
 function subscribeThemeMode(callback: () => void): () => void {
@@ -63,6 +82,18 @@ function subscribeThemeMode(callback: () => void): () => void {
   };
 }
 
+function subscribeUiStyle(callback: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === "komra:ui") callback();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(UI_STYLE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(UI_STYLE_EVENT, callback);
+  };
+}
+
 function subscribeSystemTheme(callback: () => void): () => void {
   if (!window.matchMedia) return () => {};
   const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -70,10 +101,14 @@ function subscribeSystemTheme(callback: () => void): () => void {
   return () => media.removeEventListener("change", callback);
 }
 
-function applyDocumentTheme(resolved: "light" | "dark") {
+function applyDocumentTheme(
+  resolved: "light" | "dark",
+  uiStyle: UiStyleMode,
+) {
   if (typeof document === "undefined") return;
   document.documentElement.classList.toggle("dark", resolved === "dark");
   document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.ui = uiStyle;
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -87,28 +122,40 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     readSystemThemeSnapshot,
     getServerSystemTheme,
   );
+  const uiStyle = useSyncExternalStore(
+    subscribeUiStyle,
+    readUiStyleSnapshot,
+    getServerUiStyle,
+  );
 
   const resolvedTheme: "light" | "dark" =
     themeMode === "system" ? systemTheme : themeMode;
 
   useEffect(() => {
     let active = true;
-    getThemePreference().then((stored) => {
-      if (!active) return;
-      const local = window.localStorage.getItem("komra:theme");
-      if (!local && stored) {
-        window.localStorage.setItem("komra:theme", stored);
-        window.dispatchEvent(new Event(THEME_EVENT));
-      }
-    });
+    Promise.all([getThemePreference(), getUiStylePreference()]).then(
+      ([storedTheme, storedUi]) => {
+        if (!active) return;
+        const localTheme = window.localStorage.getItem("komra:theme");
+        if (!localTheme && storedTheme) {
+          window.localStorage.setItem("komra:theme", storedTheme);
+          window.dispatchEvent(new Event(THEME_EVENT));
+        }
+        const localUi = window.localStorage.getItem("komra:ui");
+        if (!localUi && storedUi) {
+          window.localStorage.setItem("komra:ui", storedUi);
+          window.dispatchEvent(new Event(UI_STYLE_EVENT));
+        }
+      },
+    );
     return () => {
       active = false;
     };
   }, []);
 
   useEffect(() => {
-    applyDocumentTheme(resolvedTheme);
-  }, [resolvedTheme]);
+    applyDocumentTheme(resolvedTheme, uiStyle);
+  }, [resolvedTheme, uiStyle]);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
     if (typeof window !== "undefined") {
@@ -118,6 +165,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     void savePreference("themeMode", mode);
   }, []);
 
+  const setUiStyle = useCallback((style: UiStyleMode) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("komra:ui", style);
+      window.dispatchEvent(new Event(UI_STYLE_EVENT));
+    }
+    void saveUiStylePreference(style);
+  }, []);
+
   const toggleTheme = useCallback(() => {
     const next = resolvedTheme === "dark" ? "light" : "dark";
     setThemeMode(next);
@@ -125,7 +180,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider
-      value={{ themeMode, resolvedTheme, setThemeMode, toggleTheme }}
+      value={{
+        themeMode,
+        resolvedTheme,
+        uiStyle,
+        setThemeMode,
+        setUiStyle,
+        toggleTheme,
+      }}
     >
       {children}
     </ThemeContext.Provider>

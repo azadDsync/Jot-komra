@@ -332,7 +332,7 @@ function CreateFlashcardFromSelectionModalInner({
               <button
                 type="submit"
                 disabled={!canSubmit}
-                className="rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--komra-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                className="komra-btn-primary rounded-lg px-4 py-1.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {saving ? "Adding..." : "Add to Deck"}
               </button>

@@ -100,11 +100,8 @@ export function CreateItemPopover({
       style={{
         top: pos.top,
         left: pos.left,
-        backgroundColor: "var(--komra-bg-elevated)",
-        boxShadow: "var(--komra-shadow-popover)",
-        borderColor: "var(--komra-border)",
       }}
-      className="fixed z-50 w-[216px] rounded-xl border p-1.5 text-[13px] backdrop-blur-md"
+      className="komra-popover komra-anim-pop fixed z-50 w-[216px] rounded-xl p-1.5 text-[13px]"
     >
       <div
         className="px-2.5 py-1 text-[10.5px] font-medium tracking-wide uppercase"

@@ -412,11 +412,8 @@ export function SidebarTreeItem({
             style={{
               top: menuPos.top,
               left: menuPos.left,
-              backgroundColor: "var(--komra-bg-elevated)",
-              boxShadow: "var(--komra-shadow-popover)",
-              borderColor: "var(--komra-border)",
             }}
-            className="fixed z-50 w-[216px] rounded-xl border p-1.5 text-[13px]"
+            className="komra-popover komra-anim-pop fixed z-50 w-[216px] rounded-xl p-1.5 text-[13px]"
             onClick={(e) => e.stopPropagation()}
           >
             <button

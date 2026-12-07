@@ -96,12 +96,7 @@ function CommandSearchInner({
         aria-modal="true"
         aria-label="Quick Search"
         onClick={(e) => e.stopPropagation()}
-        style={{
-          backgroundColor: "var(--komra-bg-elevated)",
-          borderColor: "var(--komra-border-strong)",
-          boxShadow: "var(--komra-shadow-popover)",
-        }}
-        className="w-full max-w-[560px] overflow-hidden rounded-2xl border"
+        className="komra-popover komra-anim-pop w-full max-w-[560px] overflow-hidden rounded-2xl"
       >
         <div
           className="flex items-center gap-2.5 border-b px-4 py-3"

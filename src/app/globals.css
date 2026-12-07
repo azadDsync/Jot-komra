@@ -10,13 +10,81 @@
   font-display: swap;
 }
 
-:root {
+/* ============================================================
+   DEFAULT: NOTEBOOK UI ("notebook") — Ivory, Mint, Butter, Coral, Lilac & Espresso
+   ============================================================ */
+:root,
+:root[data-ui="notebook"] {
+  --komra-bg-primary: #fff8e7;
+  --komra-bg-secondary: #f9efd8;
+  --komra-bg-sidebar: #a8dcc9;
+  --komra-bg-elevated: #fffcf3;
+  --komra-bg-hover: rgba(61, 48, 43, 0.07);
+  --komra-bg-active: #f4d86c;
+  --komra-border: #3d302b;
+  --komra-border-soft: rgba(61, 48, 43, 0.22);
+  --komra-border-strong: #3d302b;
+  --komra-text-primary: #3d302b;
+  --komra-text-secondary: #5c4b44;
+  --komra-text-muted: #7a665d;
+  --komra-accent: #b87314;
+  --komra-accent-hover: #9e610f;
+  --komra-accent-soft: rgba(244, 216, 108, 0.38);
+  --komra-butter: #f4d86c;
+  --komra-mint: #a8dcc9;
+  --komra-coral: #ed8e80;
+  --komra-lilac: #c5bbed;
+  --komra-ink: #3d302b;
+  --komra-btn-primary-bg: #f4d86c;
+  --komra-btn-primary-hover: #eed058;
+  --komra-btn-primary-fg: #3d302b;
+  --komra-shadow-offset: 2px 3px 0 #3d302b;
+  --komra-shadow-offset-sm: 1.5px 2px 0 #3d302b;
+  --komra-shadow-popover: 3px 4px 0 #3d302b;
+}
+
+.dark[data-ui="notebook"],
+.dark:root:not([data-ui]) {
+  --komra-bg-primary: #211c19;
+  --komra-bg-secondary: #2a231f;
+  --komra-bg-sidebar: #1b2d27;
+  --komra-bg-elevated: #2c2521;
+  --komra-bg-hover: rgba(255, 248, 231, 0.07);
+  --komra-bg-active: #5a4b1f;
+  --komra-border: #59473f;
+  --komra-border-soft: rgba(255, 248, 231, 0.14);
+  --komra-border-strong: #755f55;
+  --komra-text-primary: #fff6e3;
+  --komra-text-secondary: #d7c7b8;
+  --komra-text-muted: #a69586;
+  --komra-accent: #f4d86c;
+  --komra-accent-hover: #f7e188;
+  --komra-accent-soft: rgba(244, 216, 108, 0.18);
+  --komra-butter: #e7c64e;
+  --komra-mint: #2c4e43;
+  --komra-coral: #d9776a;
+  --komra-lilac: #6b6199;
+  --komra-ink: #0f0c0a;
+  --komra-btn-primary-bg: #f4d86c;
+  --komra-btn-primary-hover: #f8e28c;
+  --komra-btn-primary-fg: #2b211c;
+  --komra-shadow-offset: 2px 3px 0 #0f0c0a;
+  --komra-shadow-offset-sm: 1.5px 2px 0 #0f0c0a;
+  --komra-shadow-popover: 3px 4px 0 #0f0c0a;
+}
+
+/* ============================================================
+   SIMPLE UI ("simple" — Classic Minimal Komra Legacy)
+   ============================================================ */
+:root[data-ui="simple"] {
   --komra-bg-primary: #ffffff;
   --komra-bg-secondary: #f5f5f7;
+  --komra-bg-sidebar: #f5f5f7;
   --komra-bg-elevated: #ffffff;
   --komra-bg-hover: rgba(0, 0, 0, 0.045);
   --komra-bg-active: rgba(0, 0, 0, 0.075);
   --komra-border: rgba(0, 0, 0, 0.085);
+  --komra-border-soft: rgba(0, 0, 0, 0.07);
   --komra-border-strong: rgba(0, 0, 0, 0.14);
   --komra-text-primary: #141416;
   --komra-text-secondary: #5c5c66;
@@ -24,16 +92,28 @@
   --komra-accent: #1e96eb;
   --komra-accent-hover: #1582cf;
   --komra-accent-soft: rgba(30, 150, 235, 0.12);
+  --komra-btn-primary-bg: #1e96eb;
+  --komra-btn-primary-hover: #1582cf;
+  --komra-btn-primary-fg: #ffffff;
+  --komra-butter: #fef3c7;
+  --komra-mint: #dcfce7;
+  --komra-coral: #fee2e2;
+  --komra-lilac: #ede9fe;
+  --komra-ink: #141416;
+  --komra-shadow-offset: none;
+  --komra-shadow-offset-sm: none;
   --komra-shadow-popover: 0 12px 32px -6px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
-.dark {
+.dark[data-ui="simple"] {
   --komra-bg-primary: #19191b;
   --komra-bg-secondary: #131315;
+  --komra-bg-sidebar: #131315;
   --komra-bg-elevated: #232326;
   --komra-bg-hover: rgba(255, 255, 255, 0.06);
   --komra-bg-active: rgba(255, 255, 255, 0.1);
   --komra-border: rgba(255, 255, 255, 0.08);
+  --komra-border-soft: rgba(255, 255, 255, 0.07);
   --komra-border-strong: rgba(255, 255, 255, 0.15);
   --komra-text-primary: #ececf0;
   --komra-text-secondary: #9c9ca6;
@@ -41,7 +121,78 @@
   --komra-accent: #1e96eb;
   --komra-accent-hover: #38a6f5;
   --komra-accent-soft: rgba(30, 150, 235, 0.16);
+  --komra-btn-primary-bg: #1e96eb;
+  --komra-btn-primary-hover: #38a6f5;
+  --komra-btn-primary-fg: #ffffff;
+  --komra-butter: rgba(245, 158, 11, 0.22);
+  --komra-mint: rgba(16, 185, 129, 0.2);
+  --komra-coral: rgba(239, 68, 68, 0.22);
+  --komra-lilac: rgba(139, 92, 246, 0.22);
+  --komra-ink: #ececf0;
+  --komra-shadow-offset: none;
+  --komra-shadow-offset-sm: none;
   --komra-shadow-popover: 0 16px 40px -8px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* ============================================================
+   SOFT STUDIO UI ("studio" — Warm Editorial Indigo & Slate)
+   ============================================================ */
+:root[data-ui="studio"] {
+  --komra-bg-primary: #f8fafc;
+  --komra-bg-secondary: #f1f5f9;
+  --komra-bg-sidebar: #eef2ff;
+  --komra-bg-elevated: #ffffff;
+  --komra-bg-hover: rgba(79, 70, 229, 0.06);
+  --komra-bg-active: rgba(79, 70, 229, 0.12);
+  --komra-border: rgba(15, 23, 42, 0.09);
+  --komra-border-soft: rgba(15, 23, 42, 0.06);
+  --komra-border-strong: rgba(15, 23, 42, 0.16);
+  --komra-text-primary: #0f172a;
+  --komra-text-secondary: #475569;
+  --komra-text-muted: #64748b;
+  --komra-accent: #4f46e5;
+  --komra-accent-hover: #4338ca;
+  --komra-accent-soft: rgba(79, 70, 229, 0.1);
+  --komra-btn-primary-bg: #4f46e5;
+  --komra-btn-primary-hover: #4338ca;
+  --komra-btn-primary-fg: #ffffff;
+  --komra-butter: #fef3c7;
+  --komra-mint: #d1fae5;
+  --komra-coral: #ffe4e6;
+  --komra-lilac: #e0e7ff;
+  --komra-ink: #0f172a;
+  --komra-shadow-offset: 0 2px 8px -2px rgba(15, 23, 42, 0.07);
+  --komra-shadow-offset-sm: 0 1px 3px rgba(15, 23, 42, 0.06);
+  --komra-shadow-popover: 0 18px 42px -12px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+.dark[data-ui="studio"] {
+  --komra-bg-primary: #11131a;
+  --komra-bg-secondary: #171a24;
+  --komra-bg-sidebar: #141724;
+  --komra-bg-elevated: #1c202d;
+  --komra-bg-hover: rgba(129, 140, 248, 0.08);
+  --komra-bg-active: rgba(129, 140, 248, 0.18);
+  --komra-border: rgba(255, 255, 255, 0.09);
+  --komra-border-soft: rgba(255, 255, 255, 0.06);
+  --komra-border-strong: rgba(255, 255, 255, 0.16);
+  --komra-text-primary: #f1f5f9;
+  --komra-text-secondary: #94a3b8;
+  --komra-text-muted: #64748b;
+  --komra-accent: #818cf8;
+  --komra-accent-hover: #a5b4fc;
+  --komra-accent-soft: rgba(129, 140, 248, 0.16);
+  --komra-btn-primary-bg: #6366f1;
+  --komra-btn-primary-hover: #818cf8;
+  --komra-btn-primary-fg: #ffffff;
+  --komra-butter: rgba(251, 191, 36, 0.22);
+  --komra-mint: rgba(52, 211, 153, 0.2);
+  --komra-coral: rgba(251, 113, 133, 0.22);
+  --komra-lilac: rgba(129, 140, 248, 0.24);
+  --komra-ink: #f1f5f9;
+  --komra-shadow-offset: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+  --komra-shadow-offset-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --komra-shadow-popover: 0 20px 44px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @theme inline {
@@ -478,4 +629,389 @@ body {
 
 .komra-pdf-text-layer ::selection {
   background: rgba(30, 150, 235, 0.28);
+}
+
+/* ============================================================
+   TACTILE NOTEBOOK & MULTI-THEME COMPONENT PRIMITIVES
+   ============================================================ */
+
+/* Shared Micro-Animations */
+@keyframes komraFadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes komraPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes komraCardTurn {
+  0% {
+    opacity: 0.72;
+    transform: perspective(900px) rotateX(6deg) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) scale(1);
+  }
+}
+
+@keyframes komraSparkleTwinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.1) rotate(5deg);
+    opacity: 1;
+  }
+}
+
+.komra-anim-enter {
+  animation: komraFadeSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.komra-anim-pop {
+  animation: komraPopIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.komra-anim-card-turn {
+  animation: komraCardTurn 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.komra-sparkle {
+  display: inline-flex;
+  animation: komraSparkleTwinkle 3.2s ease-in-out infinite;
+}
+
+/* Base Button Variants (adapt cleanly across notebook / simple / studio) */
+.komra-btn-primary {
+  background-color: var(--komra-btn-primary-bg);
+  color: var(--komra-btn-primary-fg);
+  border: 1px solid transparent;
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease;
+}
+
+.komra-btn-primary:hover:not(:disabled) {
+  background-color: var(--komra-btn-primary-hover);
+}
+
+.komra-btn-secondary {
+  background-color: var(--komra-bg-elevated);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border);
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease;
+}
+
+.komra-btn-secondary:hover:not(:disabled) {
+  background-color: var(--komra-bg-hover);
+}
+
+.komra-btn-mint {
+  background-color: var(--komra-mint);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border);
+  transition: transform 110ms ease, box-shadow 110ms ease, filter 140ms ease;
+}
+
+.komra-btn-mint:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.komra-btn-danger {
+  background-color: var(--komra-coral);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border);
+  transition: transform 110ms ease, box-shadow 110ms ease, filter 140ms ease;
+}
+
+.komra-btn-danger:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+.komra-btn-lilac {
+  background-color: var(--komra-lilac);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border);
+  transition: transform 110ms ease, box-shadow 110ms ease, filter 140ms ease;
+}
+
+.komra-btn-lilac:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+
+/* Surfaces, Cards, Popovers & Inputs */
+.komra-card {
+  background-color: var(--komra-bg-elevated);
+  border: 1px solid var(--komra-border);
+  transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.komra-popover {
+  background-color: var(--komra-bg-elevated);
+  border: 1px solid var(--komra-border);
+  box-shadow: var(--komra-shadow-popover);
+}
+
+.komra-input {
+  background-color: var(--komra-bg-elevated);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.komra-input:focus {
+  outline: none;
+  border-color: var(--komra-accent);
+}
+
+.komra-pill {
+  border: 1px solid var(--komra-border);
+}
+
+.komra-tab {
+  border: 1px solid var(--komra-border);
+  background-color: var(--komra-bg-elevated);
+  color: var(--komra-text-secondary);
+  transition: transform 110ms ease, box-shadow 110ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.komra-tab:hover {
+  background-color: var(--komra-bg-hover);
+  color: var(--komra-text-primary);
+}
+
+.komra-tab-active {
+  background-color: var(--komra-btn-primary-bg);
+  color: var(--komra-btn-primary-fg);
+  border: 1px solid var(--komra-border);
+  font-weight: 600;
+}
+
+.komra-nav-active {
+  background-color: var(--komra-bg-active);
+  color: var(--komra-text-primary);
+  font-weight: 600;
+}
+
+/* Notebook UI ("notebook" & unattributed default) tactile 1.5px espresso borders + crisp offset shadows */
+:root[data-ui="notebook"] .komra-btn-primary,
+:root:not([data-ui]) .komra-btn-primary,
+:root[data-ui="notebook"] .komra-btn-secondary,
+:root:not([data-ui]) .komra-btn-secondary,
+:root[data-ui="notebook"] .komra-btn-mint,
+:root:not([data-ui]) .komra-btn-mint,
+:root[data-ui="notebook"] .komra-btn-danger,
+:root:not([data-ui]) .komra-btn-danger,
+:root[data-ui="notebook"] .komra-btn-lilac,
+:root:not([data-ui]) .komra-btn-lilac {
+  border: 1.5px solid var(--komra-border);
+  box-shadow: var(--komra-shadow-offset-sm);
+}
+
+:root[data-ui="notebook"] .komra-btn-primary:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-primary:hover:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-secondary:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-secondary:hover:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-mint:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-mint:hover:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-danger:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-danger:hover:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-lilac:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-lilac:hover:not(:disabled) {
+  transform: translate(-0.5px, -0.5px);
+}
+
+:root[data-ui="notebook"] .komra-btn-primary:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-primary:active:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-secondary:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-secondary:active:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-mint:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-mint:active:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-danger:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-danger:active:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-lilac:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-lilac:active:not(:disabled) {
+  transform: translate(1.5px, 2px);
+  box-shadow: none;
+}
+
+:root[data-ui="notebook"] .komra-btn-secondary:hover:not(:disabled),
+:root:not([data-ui]) .komra-btn-secondary:hover:not(:disabled) {
+  background-color: var(--komra-bg-secondary);
+}
+
+:root[data-ui="notebook"] .komra-card,
+:root:not([data-ui]) .komra-card {
+  border: 1.5px solid var(--komra-border);
+  box-shadow: var(--komra-shadow-offset);
+}
+
+:root[data-ui="notebook"] .komra-card-interactive:hover,
+:root:not([data-ui]) .komra-card-interactive:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--komra-shadow-popover);
+}
+
+:root[data-ui="notebook"] .komra-popover,
+:root:not([data-ui]) .komra-popover {
+  border: 1.5px solid var(--komra-border);
+}
+
+:root[data-ui="notebook"] .komra-input,
+:root:not([data-ui]) .komra-input {
+  border: 1.5px solid var(--komra-border);
+  box-shadow: inset 0 1px 0 rgba(61, 48, 43, 0.04);
+}
+
+:root[data-ui="notebook"] .komra-input:focus,
+:root:not([data-ui]) .komra-input:focus {
+  border-color: var(--komra-border);
+  box-shadow: 0 0 0 3px rgba(197, 187, 237, 0.65);
+}
+
+:root[data-ui="notebook"] .komra-pill,
+:root:not([data-ui]) .komra-pill,
+:root[data-ui="notebook"] .komra-tab,
+:root:not([data-ui]) .komra-tab,
+:root[data-ui="notebook"] .komra-tab-active,
+:root:not([data-ui]) .komra-tab-active {
+  border: 1.5px solid var(--komra-border);
+}
+
+:root[data-ui="notebook"] .komra-tab-active,
+:root:not([data-ui]) .komra-tab-active {
+  box-shadow: var(--komra-shadow-offset-sm);
+}
+
+:root[data-ui="notebook"] .komra-nav-active,
+:root:not([data-ui]) .komra-nav-active {
+  background-color: var(--komra-butter);
+  border: 1.5px solid var(--komra-border);
+  box-shadow: var(--komra-shadow-offset-sm);
+}
+
+/* Simple & Studio refine danger buttons so white/bold red text reads cleanly */
+:root[data-ui="simple"] .komra-btn-danger,
+:root[data-ui="studio"] .komra-btn-danger {
+  background-color: #ef4444;
+  color: #ffffff;
+  border-color: transparent;
+}
+
+:root[data-ui="simple"] .komra-btn-danger:hover:not(:disabled),
+:root[data-ui="studio"] .komra-btn-danger:hover:not(:disabled) {
+  background-color: #dc2626;
+  filter: none;
+}
+
+:root[data-ui="studio"] .komra-card {
+  box-shadow: var(--komra-shadow-offset);
+}
+
+/* Paper Surface Textures (Visible primarily in Notebook mode, subtle elsewhere) */
+:root[data-ui="notebook"] .komra-paper-ruled,
+:root:not([data-ui]) .komra-paper-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    rgba(61, 48, 43, 0.085) 27px,
+    rgba(61, 48, 43, 0.085) 28px
+  );
+}
+
+.dark[data-ui="notebook"] .komra-paper-ruled {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 27px,
+    rgba(255, 248, 231, 0.065) 27px,
+    rgba(255, 248, 231, 0.065) 28px
+  );
+}
+
+:root[data-ui="notebook"] .komra-paper-ruled-margin,
+:root:not([data-ui]) .komra-paper-ruled-margin {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 22px,
+      rgba(237, 142, 128, 0.42) 22px,
+      rgba(237, 142, 128, 0.42) 23.5px,
+      transparent 23.5px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 25px,
+      rgba(61, 48, 43, 0.095) 25px,
+      rgba(61, 48, 43, 0.095) 26px
+    );
+}
+
+.dark[data-ui="notebook"] .komra-paper-ruled-margin {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 22px,
+      rgba(217, 119, 106, 0.36) 22px,
+      rgba(217, 119, 106, 0.36) 23.5px,
+      transparent 23.5px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0px,
+      transparent 25px,
+      rgba(255, 248, 231, 0.07) 25px,
+      rgba(255, 248, 231, 0.07) 26px
+    );
+}
+
+:root[data-ui="notebook"] .komra-paper-grid,
+:root:not([data-ui]) .komra-paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(61, 48, 43, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(61, 48, 43, 0.075) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.dark[data-ui="notebook"] .komra-paper-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 248, 231, 0.065) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 248, 231, 0.065) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Physical stacked index card layers */
+:root[data-ui="notebook"] .komra-index-stack,
+:root:not([data-ui]) .komra-index-stack {
+  box-shadow:
+    3px 3px 0 var(--komra-bg-elevated),
+    4.5px 4.5px 0 var(--komra-border),
+    7px 7px 0 var(--komra-bg-secondary),
+    8.5px 8.5px 0 var(--komra-border);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .komra-anim-enter,
+  .komra-anim-pop,
+  .komra-anim-card-turn,
+  .komra-sparkle {
+    animation: none !important;
+  }
 }

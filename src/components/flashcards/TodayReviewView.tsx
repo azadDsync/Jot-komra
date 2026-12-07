@@ -333,7 +333,7 @@ export function TodayReviewView({
               onClick={() => startQueue(false)}
               className={`flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold transition-colors ${
                 scopedDueCards.length > 0
-                  ? "bg-[var(--komra-accent)] text-white hover:bg-[var(--komra-accent-hover)]"
+                  ? "komra-btn-primary"
                   : "cursor-not-allowed border border-[var(--komra-border)] text-[var(--komra-text-muted)] opacity-60"
               }`}
             >

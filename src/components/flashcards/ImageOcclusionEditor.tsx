@@ -152,7 +152,7 @@ export function ImageOcclusionEditor({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-3 flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-3.5 py-1.5 text-[12.5px] font-medium text-white hover:bg-[var(--komra-accent-hover)]"
+            className="komra-btn-primary mt-3 flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold"
           >
             <Upload size={13} />
             Choose Diagram Image

@@ -1,4 +1,7 @@
-import React from "react";
+"use client";
+
+import { KomraNotebookBookIcon, PixelSprout } from "./PixelSprout";
+import { useTheme } from "./ThemeProvider";
 
 export function KomraLogo({
   size = 20,
@@ -7,6 +10,14 @@ export function KomraLogo({
   size?: number;
   className?: string;
 }) {
+  const { uiStyle } = useTheme();
+
+  if (uiStyle === "notebook") {
+    return (
+      <KomraNotebookBookIcon size={Math.max(size, 22)} className={className} />
+    );
+  }
+
   return (
     <svg
       width={size}
@@ -15,61 +26,67 @@ export function KomraLogo({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
-      aria-hidden="true"
+      aria-label="Komra logo"
     >
-      <rect
-        x="3"
-        y="3"
-        width="18"
-        height="18"
-        rx="5"
-        fill="url(#komraGrad)"
-      />
-      <path
-        d="M8.5 7.25V16.75"
-        stroke="white"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M15.75 7.5L10.5 12L15.75 16.5"
-        stroke="white"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
       <defs>
         <linearGradient
           id="komraGrad"
-          x1="3"
-          y1="3"
-          x2="21"
-          y2="21"
+          x1="2"
+          y1="2"
+          x2="22"
+          y2="22"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#1E96EB" />
-          <stop offset="1" stopColor="#2563EB" />
+          <stop offset="0%" stopColor={uiStyle === "studio" ? "#6366f1" : "#1e96eb"} />
+          <stop offset="100%" stopColor={uiStyle === "studio" ? "#4338ca" : "#0ea5e9"} />
         </linearGradient>
       </defs>
+      <rect x="3" y="3" width="18" height="18" rx="5" fill="url(#komraGrad)" />
+      <path
+        d="M8.5 7.5V16.5M8.5 12L14.5 7.5M10.8 10.6L15.2 16.5"
+        stroke="white"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-/** Full-viewport splash screen rendered during static load and IndexedDB boot. */
 export function KomraLoadingScreen() {
+  const { uiStyle } = useTheme();
+
   return (
     <div
-      className="flex h-screen w-screen items-center justify-center"
+      className="flex h-screen w-screen flex-col items-center justify-center gap-3.5"
       style={{ backgroundColor: "var(--komra-bg-primary)" }}
     >
-      <div className="flex flex-col items-center gap-3">
-        <KomraLogo size={36} />
-        <span
-          className="text-[13px] font-medium"
-          style={{ color: "var(--komra-text-muted)" }}
+      <div className="komra-anim-enter flex flex-col items-center gap-3">
+        {uiStyle === "notebook" ? (
+          <PixelSprout size={38} withSoil withSparkle />
+        ) : (
+          <KomraLogo size={36} />
+        )}
+        <div
+          className="text-sm font-semibold tracking-tight"
+          style={{ color: "var(--komra-text-primary)" }}
         >
-          Opening Komra workspace...
-        </span>
+          Loading Komra…
+        </div>
+        {uiStyle === "notebook" && (
+          <div
+            className="h-2.5 w-36 overflow-hidden rounded-full border-[1.5px] p-0.5"
+            style={{
+              backgroundColor: "var(--komra-bg-elevated)",
+              borderColor: "var(--komra-border)",
+            }}
+          >
+            <div
+              className="h-full w-2/3 animate-pulse rounded-full"
+              style={{ backgroundColor: "var(--komra-lilac)" }}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

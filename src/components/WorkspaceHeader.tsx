@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   Check,
   ChevronRight,
@@ -13,6 +19,7 @@ import {
   Printer,
   Star,
   Sun,
+  WifiOff,
 } from "lucide-react";
 import type {
   TextEditorMode,
@@ -49,8 +56,21 @@ const MODE_OPTIONS: {
 }[] = [
   { mode: "page", label: "Page", icon: <FileText size={13} /> },
   { mode: "split", label: "Split", icon: <Columns2 size={13} /> },
-  { mode: "canvas", label: "Edgeless Canvas", icon: <PenTool size={13} /> },
+  { mode: "canvas", label: "Canvas", icon: <PenTool size={13} /> },
 ];
+
+function subscribeHeaderOnline(cb: () => void): () => void {
+  window.addEventListener("online", cb);
+  window.addEventListener("offline", cb);
+  return () => {
+    window.removeEventListener("online", cb);
+    window.removeEventListener("offline", cb);
+  };
+}
+
+function getHeaderOnlineSnapshot(): boolean {
+  return typeof navigator !== "undefined" ? navigator.onLine : true;
+}
 
 export function WorkspaceHeader({
   workspace,
@@ -67,7 +87,13 @@ export function WorkspaceHeader({
   onChangeEditorMode,
   onPrintItem,
 }: WorkspaceHeaderProps) {
-  const { resolvedTheme, toggleTheme } = useTheme();
+  const { resolvedTheme, toggleTheme, uiStyle } = useTheme();
+  const isNotebook = uiStyle === "notebook";
+  const isOnline = useSyncExternalStore(
+    subscribeHeaderOnline,
+    getHeaderOnlineSnapshot,
+    () => true,
+  );
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
@@ -145,9 +171,9 @@ export function WorkspaceHeader({
     <header
       style={{
         backgroundColor: "var(--komra-bg-primary)",
-        borderColor: "var(--komra-border)",
+        borderColor: isNotebook ? "var(--komra-border-soft)" : "var(--komra-border)",
       }}
-      className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-3 sm:px-4"
+      className="flex h-12 shrink-0 items-center justify-between gap-3 border-b px-3 sm:px-5"
     >
       {/* Left: Reopen Sidebar + Breadcrumbs */}
       <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -157,7 +183,11 @@ export function WorkspaceHeader({
             title="Expand sidebar"
             aria-label="Expand sidebar"
             onClick={onExpandSidebar}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.06] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            className={`flex shrink-0 items-center justify-center transition-colors ${
+              isNotebook
+                ? "komra-btn-secondary h-7 w-7 rounded-lg"
+                : "h-7 w-7 rounded-md text-[var(--komra-text-secondary)] hover:bg-black/[0.06] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            }`}
           >
             <PanelLeftOpen size={16} />
           </button>
@@ -165,7 +195,7 @@ export function WorkspaceHeader({
 
         <nav
           aria-label="Breadcrumbs"
-          className="flex min-w-0 items-center gap-1 text-[13px]"
+          className="flex min-w-0 items-center gap-1.5 text-[12.5px]"
         >
           <button
             type="button"
@@ -181,10 +211,12 @@ export function WorkspaceHeader({
           activeView === "exam" ||
           activeView === "trash" ? (
             <>
-              <ChevronRight
-                size={13}
+              <span
                 className="hidden shrink-0 text-[var(--komra-text-muted)] sm:inline"
-              />
+                aria-hidden="true"
+              >
+                {isNotebook ? "/" : <ChevronRight size={13} />}
+              </span>
               <span
                 className="font-semibold"
                 style={{ color: "var(--komra-text-primary)" }}
@@ -269,16 +301,20 @@ export function WorkspaceHeader({
         </nav>
       </div>
 
-      {/* Center: AFFiNE-style Page | Split | Edgeless Canvas Toggle for Text Notes */}
+      {/* Center: Page | Split | Canvas Toggle for Text Notes */}
       {activeView === "item" && activeItem?.type === "text" && (
         <div
           role="tablist"
           aria-label="Editor view mode"
           style={{
-            backgroundColor: "var(--komra-bg-secondary)",
+            backgroundColor: isNotebook
+              ? "var(--komra-bg-elevated)"
+              : "var(--komra-bg-secondary)",
             borderColor: "var(--komra-border)",
           }}
-          className="flex shrink-0 items-center gap-0.5 rounded-lg border p-0.5"
+          className={`flex shrink-0 items-center gap-1 rounded-xl border p-0.5 ${
+            isNotebook ? "border-[1.5px]" : ""
+          }`}
         >
           {MODE_OPTIONS.map((option) => {
             const active = activeItem.editorMode === option.mode;
@@ -289,16 +325,26 @@ export function WorkspaceHeader({
                 role="tab"
                 aria-selected={active}
                 onClick={() => onChangeEditorMode(activeItem.id, option.mode)}
-                style={{
-                  backgroundColor: active
-                    ? "var(--komra-bg-elevated)"
-                    : "transparent",
-                  color: active
-                    ? "var(--komra-text-primary)"
-                    : "var(--komra-text-secondary)",
-                }}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-all ${
-                  active ? "shadow-xs" : "hover:text-[var(--komra-text-primary)]"
+                style={
+                  isNotebook
+                    ? undefined
+                    : {
+                        backgroundColor: active
+                          ? "var(--komra-bg-elevated)"
+                          : "transparent",
+                        color: active
+                          ? "var(--komra-text-primary)"
+                          : "var(--komra-text-secondary)",
+                      }
+                }
+                className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-all ${
+                  isNotebook
+                    ? active
+                      ? "komra-tab-active"
+                      : "text-[var(--komra-text-secondary)] hover:text-[var(--komra-text-primary)]"
+                    : active
+                      ? "shadow-xs"
+                      : "hover:text-[var(--komra-text-primary)]"
                 }`}
               >
                 {option.icon}
@@ -309,8 +355,26 @@ export function WorkspaceHeader({
         </div>
       )}
 
-      {/* Right: Save status, Favorite, Print, Export, Theme Toggle */}
+      {/* Right: Offline pill (Notebook), Save status, Favorite, Print, Export, Theme Toggle */}
       <div className="flex shrink-0 items-center gap-1.5">
+        {isNotebook && (
+          <span
+            title={
+              isOnline
+                ? "Works offline — stored locally in IndexedDB"
+                : "Currently offline — all edits save to IndexedDB"
+            }
+            style={{
+              backgroundColor: "var(--komra-lilac)",
+              color: "var(--komra-text-primary)",
+            }}
+            className="komra-pill hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold md:inline-flex"
+          >
+            <WifiOff size={11} />
+            <span>{isOnline ? "Works offline" : "Offline mode"}</span>
+          </span>
+        )}
+
         {activeView === "item" && activeItem && (
           <span
             className="hidden items-center gap-1 rounded-full px-2 py-0.5 text-[11px] lg:inline-flex"
@@ -323,7 +387,7 @@ export function WorkspaceHeader({
               </>
             ) : (
               <>
-                <Check size={11} className="text-emerald-500" />
+                <Check size={11} className="text-emerald-600 dark:text-emerald-400" />
                 Saved
               </>
             )}
@@ -379,19 +443,18 @@ export function WorkspaceHeader({
               aria-label="Export current item"
               aria-expanded={exportOpen}
               onClick={() => setExportOpen((v) => !v)}
-              className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+              className={`flex h-7 items-center gap-1 px-2 text-[12px] font-medium transition-colors ${
+                isNotebook
+                  ? "komra-btn-secondary rounded-lg"
+                  : "rounded-md text-[var(--komra-text-secondary)] hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+              }`}
             >
               <Download size={14} />
               <span className="hidden md:inline">Export</span>
             </button>
             {exportOpen && (
               <div
-                style={{
-                  backgroundColor: "var(--komra-bg-elevated)",
-                  borderColor: "var(--komra-border-strong)",
-                  boxShadow: "var(--komra-shadow-popover)",
-                }}
-                className="absolute top-9 right-0 z-50 w-52 rounded-xl border p-1.5 text-[12.5px]"
+                className="komra-popover komra-anim-pop absolute top-9 right-0 z-50 w-52 rounded-xl p-1.5 text-[12.5px]"
               >
                 <div
                   className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase"
@@ -429,7 +492,11 @@ export function WorkspaceHeader({
           title={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
           aria-label="Toggle color theme"
           onClick={toggleTheme}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+          className={`flex h-7 w-7 items-center justify-center transition-colors ${
+            isNotebook
+              ? "komra-btn-secondary rounded-lg"
+              : "rounded-md text-[var(--komra-text-secondary)] hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+          }`}
         >
           {resolvedTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>

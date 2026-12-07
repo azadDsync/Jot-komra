@@ -26,6 +26,7 @@ import { VersionHistoryModal } from "../VersionHistoryModal";
 import { CreateFlashcardFromSelectionModal } from "../flashcards/CreateFlashcardFromSelectionModal";
 import { CanvasWorkspace } from "./CanvasWorkspace";
 import { ReadingComfortPopover } from "./ReadingComfortPopover";
+import { useTheme } from "../ThemeProvider";
 
 const BlockNoteEditorInner = dynamic(() => import("./BlockNoteEditorInner"), {
   ssr: false,
@@ -64,6 +65,7 @@ export function TextNoteWorkspace({
   onSelectItem,
   onSavingChange,
 }: TextNoteWorkspaceProps) {
+  const { uiStyle } = useTheme();
   const docVisible = item.editorMode !== "canvas";
   const docScopeKey = `${item.id}:${docVisible ? "doc" : "canvas"}`;
 
@@ -209,6 +211,7 @@ export function TextNoteWorkspace({
   const readingClasses = [
     readingPrefs.font === "serif" ? "komra-reading-serif" : "",
     readingPrefs.lineHeight === "relaxed" ? "komra-reading-relaxed" : "",
+    uiStyle === "notebook" ? "komra-paper-ruled" : "",
   ]
     .filter(Boolean)
     .join(" ");

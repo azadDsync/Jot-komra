@@ -59,8 +59,12 @@ import { ImportModal } from "./ImportModal";
 import { TemplatesModal } from "./TemplatesModal";
 import { PrintModal } from "./PrintModal";
 import { KomraLoadingScreen, KomraLogo } from "./KomraLogo";
+import { BinderSpine } from "./BinderSpine";
+import { useTheme } from "./ThemeProvider";
 
 export function KomraWorkspace() {
+  const { uiStyle } = useTheme();
+  const isNotebook = uiStyle === "notebook";
   const [booted, setBooted] = useState(false);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -626,7 +630,13 @@ export function KomraWorkspace() {
         onDeleteItem={(id) => void handleMoveToTrash(id)}
       />
 
-      <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+      <main
+        style={{ borderColor: "var(--komra-border)" }}
+        className={`relative flex h-full min-w-0 flex-1 flex-col overflow-hidden ${
+          isNotebook && !sidebarCollapsed ? "md:border-l-[1.5px]" : ""
+        }`}
+      >
+        {!sidebarCollapsed && <BinderSpine />}
         <WorkspaceHeader
           workspace={activeWorkspace}
           items={items}
@@ -676,6 +686,10 @@ export function KomraWorkspace() {
               allWorkspaceTags={allWorkspaceTags}
               activeSavedFilter={activeSavedFilter}
               dueCountByDeck={dueCountByDeck}
+              searchIndex={searchIndex}
+              flashcards={allFlashcards}
+              totalDueCount={totalDueCount}
+              onSelectReviewView={() => setActiveView("review")}
               onSelectItem={handleSelectItem}
               onSaveFilter={async (params) => {
                 const created = await createSavedFilter({
@@ -700,6 +714,10 @@ export function KomraWorkspace() {
                 folderItem={activeItem}
                 allWorkspaceTags={allWorkspaceTags}
                 dueCountByDeck={dueCountByDeck}
+                searchIndex={searchIndex}
+                flashcards={allFlashcards}
+                totalDueCount={totalDueCount}
+                onSelectReviewView={() => setActiveView("review")}
                 onSelectItem={handleSelectItem}
                 onRenameItem={(id, title) => void handleRenameItem(id, title)}
                 onUpdateItemStyle={(id, style) =>
@@ -779,11 +797,7 @@ export function KomraWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleCreateItem(null, "folder")}
-                    style={{
-                      backgroundColor: "var(--komra-bg-secondary)",
-                      borderColor: "var(--komra-border)",
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-amber-500"
+                    className="komra-card komra-card-interactive flex flex-col items-center gap-2 rounded-xl p-4"
                   >
                     <FolderPlus size={22} className="text-amber-500" />
                     <span className="text-[13px] font-semibold">Folder</span>
@@ -791,11 +805,7 @@ export function KomraWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleCreateItem(null, "text")}
-                    style={{
-                      backgroundColor: "var(--komra-bg-secondary)",
-                      borderColor: "var(--komra-border)",
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-sky-500"
+                    className="komra-card komra-card-interactive flex flex-col items-center gap-2 rounded-xl p-4"
                   >
                     <FileText size={22} className="text-sky-500" />
                     <span className="text-[13px] font-semibold">Text Note</span>
@@ -803,11 +813,7 @@ export function KomraWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleCreateItem(null, "canvas")}
-                    style={{
-                      backgroundColor: "var(--komra-bg-secondary)",
-                      borderColor: "var(--komra-border)",
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-violet-500"
+                    className="komra-card komra-card-interactive flex flex-col items-center gap-2 rounded-xl p-4"
                   >
                     <PenTool size={22} className="text-violet-500" />
                     <span className="text-[13px] font-semibold">
@@ -817,11 +823,7 @@ export function KomraWorkspace() {
                   <button
                     type="button"
                     onClick={() => void handleCreateItem(null, "deck")}
-                    style={{
-                      backgroundColor: "var(--komra-bg-secondary)",
-                      borderColor: "var(--komra-border)",
-                    }}
-                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-emerald-500"
+                    className="komra-card komra-card-interactive flex flex-col items-center gap-2 rounded-xl p-4"
                   >
                     <Layers size={22} className="text-emerald-500" />
                     <span className="text-[13px] font-semibold">
@@ -911,12 +913,7 @@ export function KomraWorkspace() {
       {/* Undo Trash Toast */}
       {trashToast && (
         <div
-          style={{
-            backgroundColor: "var(--komra-bg-elevated)",
-            borderColor: "var(--komra-border-strong)",
-            boxShadow: "var(--komra-shadow-popover)",
-          }}
-          className="fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-[13px]"
+          className="komra-popover komra-anim-pop fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px]"
         >
           <Trash2 size={15} className="text-[var(--komra-text-secondary)]" />
           <span style={{ color: "var(--komra-text-primary)" }}>
@@ -926,7 +923,7 @@ export function KomraWorkspace() {
           <button
             type="button"
             onClick={() => void handleRestoreFromTrash(trashToast.id)}
-            className="flex items-center gap-1 rounded-md bg-[var(--komra-accent-soft)] px-2 py-1 text-[12px] font-semibold text-[var(--komra-accent)] hover:opacity-90"
+            className="komra-btn-primary flex items-center gap-1 rounded-lg px-2.5 py-1 text-[12px] font-semibold"
           >
             <RotateCcw size={12} />
             Undo

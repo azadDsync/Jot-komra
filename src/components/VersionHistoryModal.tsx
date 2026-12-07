@@ -218,7 +218,7 @@ function VersionHistoryModalInner({
                       type="button"
                       disabled={restoring}
                       onClick={() => void handleRestore()}
-                      className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:opacity-50"
+                      className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-50"
                     >
                       <RotateCcw size={13} />
                       {restoring ? "Restoring..." : "Restore Version"}

@@ -512,7 +512,7 @@ export function DeckWorkspace({
                 disabled={dueCards.length === 0}
                 className={`flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
                   dueCards.length > 0
-                    ? "bg-[var(--komra-accent)] text-white hover:bg-[var(--komra-accent-hover)]"
+                    ? "komra-btn-primary"
                     : "cursor-not-allowed border border-[var(--komra-border)] text-[var(--komra-text-muted)] opacity-60"
                 }`}
               >
@@ -896,7 +896,7 @@ export function DeckWorkspace({
                 <button
                   type="submit"
                   disabled={!canSaveCard}
-                  className="rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="komra-btn-primary rounded-lg px-4 py-1.5 text-[12.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {editingCardId ? "Save Changes" : "Add Flashcard"}
                 </button>
@@ -966,7 +966,7 @@ export function DeckWorkspace({
                   <button
                     type="button"
                     onClick={openAddCard}
-                    className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
+                    className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13px] font-semibold"
                   >
                     <Plus size={14} />
                     Create First Card

@@ -671,7 +671,7 @@ function BulkCreateCardsModalInner({
               type="button"
               disabled={isSaving || activeCount === 0}
               onClick={() => void handleSubmit()}
-              className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-[12.5px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isSaving ? (
                 <Loader2 size={13} className="animate-spin" />

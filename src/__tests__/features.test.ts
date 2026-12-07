@@ -19,13 +19,16 @@ import {
   deleteWorkspaceItemRecursive,
   exportWorkspaceBackup,
   getLastBackupAt,
+  getUiStylePreference,
   importWorkspaceBackup,
   listRevisionsForItem,
   normalizeTagLabel,
   removePdfHighlight,
+  resolveUiStyleMode,
   restoreNoteRevision,
   savePdfDocument,
   saveTextBlocks,
+  saveUiStylePreference,
   updateWorkspaceItemCover,
   updateWorkspaceItemTags,
 } from "@/lib/workspace-actions";
@@ -239,5 +242,23 @@ describe("cloze, occlusion, PDF, tags, filters, exam prep, history & backup", ()
     expect(restoredNote?.cover).toEqual({ type: "gradient", value: "sage" });
     expect((await db.savedFilters.toArray()).length).toBe(1);
     expect((await db.exams.toArray()).length).toBe(1);
+  });
+
+  it("defaults UI style to notebook and persists simple and studio UI options", async () => {
+    expect(resolveUiStyleMode(undefined)).toBe("notebook");
+    expect(resolveUiStyleMode("unknown")).toBe("notebook");
+    expect(resolveUiStyleMode("simple")).toBe("simple");
+    expect(resolveUiStyleMode("studio")).toBe("studio");
+
+    expect(await getUiStylePreference()).toBe("notebook");
+
+    await saveUiStylePreference("simple");
+    expect(await getUiStylePreference()).toBe("simple");
+
+    await saveUiStylePreference("studio");
+    expect(await getUiStylePreference()).toBe("studio");
+
+    await saveUiStylePreference("notebook");
+    expect(await getUiStylePreference()).toBe("notebook");
   });
 });

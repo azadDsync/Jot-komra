@@ -570,7 +570,7 @@ function PrintModalInner({
                   type="button"
                   disabled={loading || (item.type === "deck" && cards.length === 0)}
                   onClick={() => window.print()}
-                  className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-[13px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Printer size={14} />
                   Print / Save PDF

@@ -4,6 +4,8 @@ export type TextEditorMode = "page" | "split" | "canvas";
 
 export type ThemeMode = "system" | "light" | "dark";
 
+export type UiStyleMode = "notebook" | "simple" | "studio";
+
 export type RatingChoice = "again" | "hard" | "good" | "easy";
 
 export type CardFontFamily = "sans" | "serif" | "mono" | "handwritten";

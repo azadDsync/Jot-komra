@@ -238,7 +238,7 @@ export function PdfWorkspace({
                 type="button"
                 disabled={uploading}
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-5 rounded-lg bg-[var(--komra-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
+                className="komra-btn-primary mt-5 rounded-lg px-4 py-2 text-[13px] font-semibold"
               >
                 Choose PDF File
               </button>

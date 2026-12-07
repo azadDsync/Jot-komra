@@ -19,6 +19,7 @@ import type {
   SavedFilter,
   TextEditorMode,
   ThemeMode,
+  UiStyleMode,
   Workspace,
   WorkspaceItem,
   WorkspaceItemType,
@@ -1762,6 +1763,22 @@ export async function getThemePreference(): Promise<ThemeMode> {
     return stored;
   }
   return "system";
+}
+
+export function resolveUiStyleMode(raw?: unknown): UiStyleMode {
+  if (raw === "notebook" || raw === "simple" || raw === "studio") {
+    return raw;
+  }
+  return "notebook";
+}
+
+export async function getUiStylePreference(): Promise<UiStyleMode> {
+  const stored = await getPreference<UiStyleMode>("uiStyle");
+  return resolveUiStyleMode(stored);
+}
+
+export async function saveUiStylePreference(style: UiStyleMode): Promise<void> {
+  await savePreference("uiStyle", style);
 }
 
 export async function getReadingPreferences(): Promise<ReadingPreferences> {

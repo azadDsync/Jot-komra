@@ -146,7 +146,7 @@ export function ItemTagsControl({
             <button
               type="submit"
               disabled={!normalizeTagLabel(draft)}
-              className="rounded-lg bg-[var(--komra-accent)] px-2.5 py-1 text-[11.5px] font-medium text-white disabled:opacity-45"
+              className="komra-btn-primary rounded-lg px-2.5 py-1 text-[11.5px] font-semibold disabled:opacity-45"
             >
               Add
             </button>

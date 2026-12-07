@@ -153,7 +153,7 @@ function FlashcardDrawingModalInner({
               type="button"
               disabled={saving}
               onClick={() => void handleSave()}
-              className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-3.5 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:opacity-60"
+              className="komra-btn-primary flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[12.5px] font-semibold disabled:opacity-60"
             >
               {saving ? (
                 <Loader2 size={13} className="animate-spin" />
