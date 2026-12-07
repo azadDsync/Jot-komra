@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowUpRight, CheckCircle2, X } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, History, X } from "lucide-react";
 import {
   getBacklinksForItem,
   getFlashcardsCreatedFromItem,
@@ -13,8 +13,16 @@ import type {
   TextContentRecord,
   WorkspaceItem,
 } from "@/lib/types";
-import { loadTextContent, saveTextBlocks } from "@/lib/workspace-actions";
+import {
+  loadTextContent,
+  saveTextBlocks,
+  updateWorkspaceItemCover,
+  updateWorkspaceItemTags,
+} from "@/lib/workspace-actions";
 import { BacklinksPanel } from "../BacklinksPanel";
+import { CoverBanner } from "../CoverBanner";
+import { ItemTagsControl } from "../ItemTagsControl";
+import { VersionHistoryModal } from "../VersionHistoryModal";
 import { CreateFlashcardFromSelectionModal } from "../flashcards/CreateFlashcardFromSelectionModal";
 import { CanvasWorkspace } from "./CanvasWorkspace";
 import { ReadingComfortPopover } from "./ReadingComfortPopover";
@@ -34,6 +42,7 @@ const BlockNoteEditorInner = dynamic(() => import("./BlockNoteEditorInner"), {
 interface TextNoteWorkspaceProps {
   item: WorkspaceItem;
   items: WorkspaceItem[];
+  allWorkspaceTags?: string[];
   textContents: TextContentRecord[];
   flashcards: Flashcard[];
   readingPrefs: ReadingPreferences;
@@ -46,6 +55,7 @@ interface TextNoteWorkspaceProps {
 export function TextNoteWorkspace({
   item,
   items,
+  allWorkspaceTags = [],
   textContents,
   flashcards,
   readingPrefs,
@@ -65,6 +75,8 @@ export function TextNoteWorkspace({
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [splitPercent, setSplitPercent] = useState(48);
   const [selectionForCard, setSelectionForCard] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [revisionTick, setRevisionTick] = useState(0);
   const [createdToast, setCreatedToast] = useState<{
     deckId: string;
     deckTitle: string;
@@ -208,6 +220,10 @@ export function TextNoteWorkspace({
           compact ? "max-w-none px-5 py-6" : `${widthClass} px-6 py-10 sm:px-12`
         }`}
       >
+        <CoverBanner
+          cover={item.cover}
+          onChange={(nextCover) => void updateWorkspaceItemCover(item.id, nextCover)}
+        />
         <input
           value={isEditingTitle ? titleDraft : item.title}
           onFocus={() => {
@@ -235,7 +251,7 @@ export function TextNoteWorkspace({
           className="mb-2 w-full bg-transparent text-[28px] font-bold tracking-tight text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none sm:text-[32px]"
         />
         <div
-          className="mb-6 flex flex-wrap items-center justify-between gap-2 text-[12px]"
+          className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px]"
           style={{ color: "var(--komra-text-muted)" }}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -245,9 +261,27 @@ export function TextNoteWorkspace({
             <span>·</span>
             <span>Updated {new Date(item.updatedAt).toLocaleDateString()}</span>
           </div>
-          <ReadingComfortPopover
-            prefs={readingPrefs}
-            onChange={onUpdateReadingPrefs}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              title="View note version history & restore snapshots"
+              className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11.5px] font-medium text-[var(--komra-text-muted)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+            >
+              <History size={12} />
+              <span>History</span>
+            </button>
+            <ReadingComfortPopover
+              prefs={readingPrefs}
+              onChange={onUpdateReadingPrefs}
+            />
+          </div>
+        </div>
+        <div className="mb-6">
+          <ItemTagsControl
+            tags={item.tags ?? []}
+            allWorkspaceTags={allWorkspaceTags}
+            onChange={(nextTags) => void updateWorkspaceItemTags(item.id, nextTags)}
           />
         </div>
 
@@ -260,7 +294,7 @@ export function TextNoteWorkspace({
           </div>
         ) : (
           <BlockNoteEditorInner
-            key={item.id}
+            key={`${item.id}:${revisionTick}`}
             item={item}
             items={items}
             initialBlocks={loadedText.record.blocks}
@@ -375,6 +409,22 @@ export function TextNoteWorkspace({
           </button>
         </div>
       )}
+      <VersionHistoryModal
+        isOpen={historyOpen}
+        itemId={item.id}
+        itemTitle={item.title}
+        onClose={() => setHistoryOpen(false)}
+        onRestored={() => {
+          void loadTextContent(item.id).then((record) => {
+            if (!record) return;
+            setLoadedText({
+              scopeKey: docScopeKey,
+              record,
+            });
+            setRevisionTick((t) => t + 1);
+          });
+        }}
+      />
     </div>
   );
 }

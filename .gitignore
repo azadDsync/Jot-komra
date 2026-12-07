@@ -20,6 +20,7 @@
 # generated third-party static assets copied from node_modules
 /public/excalidraw-assets/
 /public/sql-wasm/
+/public/pdfjs/
 
 # production
 /build

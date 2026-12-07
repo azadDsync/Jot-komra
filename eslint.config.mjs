@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "public/excalidraw-assets/**",
     "public/sql-wasm/**",
+    "public/pdfjs/**",
   ]),
 ]);
 

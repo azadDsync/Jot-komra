@@ -22,6 +22,7 @@ import type {
 import { reviewFlashcard } from "@/lib/workspace-actions";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
 import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
+import { ImageOcclusionView } from "./ImageOcclusionView";
 
 export const RATING_BUTTONS: {
   rating: RatingChoice;
@@ -340,6 +341,15 @@ export function FlashcardStudySession({
                           typography={cardTypography}
                           context="study"
                         />
+                        {currentStudyCard.kind === "image-occlusion" &&
+                          currentStudyCard.occlusion && (
+                            <div className="mt-3 flex justify-center">
+                              <ImageOcclusionView
+                                occlusion={currentStudyCard.occlusion}
+                                side="front"
+                              />
+                            </div>
+                          )}
                         <FlashcardMediaView
                           images={currentStudyCard.frontImages}
                           drawing={currentStudyCard.frontDrawing}
@@ -358,11 +368,22 @@ export function FlashcardStudySession({
                           }}
                           context="study"
                         />
-                        <FlashcardMediaView
-                          images={currentStudyCard.frontImages}
-                          drawing={currentStudyCard.frontDrawing}
-                          compact
-                        />
+                        {currentStudyCard.kind === "image-occlusion" &&
+                          currentStudyCard.occlusion ? (
+                          <div className="mt-2 flex justify-center">
+                            <ImageOcclusionView
+                              occlusion={currentStudyCard.occlusion}
+                              side="front"
+                              compact
+                            />
+                          </div>
+                        ) : (
+                          <FlashcardMediaView
+                            images={currentStudyCard.frontImages}
+                            drawing={currentStudyCard.frontDrawing}
+                            compact
+                          />
+                        )}
                       </div>
                       <div
                         className="mx-auto h-px w-16"
@@ -376,6 +397,15 @@ export function FlashcardStudySession({
                           typography={cardTypography}
                           context="study"
                         />
+                        {currentStudyCard.kind === "image-occlusion" &&
+                          currentStudyCard.occlusion && (
+                            <div className="mt-3 flex justify-center">
+                              <ImageOcclusionView
+                                occlusion={currentStudyCard.occlusion}
+                                side="back"
+                              />
+                            </div>
+                          )}
                         <FlashcardMediaView
                           images={currentStudyCard.backImages}
                           drawing={currentStudyCard.backDrawing}

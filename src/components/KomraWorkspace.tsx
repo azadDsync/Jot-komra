@@ -14,19 +14,24 @@ import { db } from "@/lib/db";
 import { getBacklinksForItem } from "@/lib/links";
 import { buildWorkspaceSearchIndex } from "@/lib/search";
 import type {
+  ExamPlan,
   ReadingPreferences,
+  SavedFilter,
   TextEditorMode,
   WorkspaceItem,
   WorkspaceItemType,
 } from "@/lib/types";
 import {
   DEFAULT_READING_PREFERENCES,
+  createSavedFilter,
   createWorkspace,
   createWorkspaceItem,
+  deleteSavedFilter,
   deleteWorkspaceItemRecursive,
   duplicateWorkspaceItem,
   emptyWorkspaceTrash,
   ensureSeededWorkspace,
+  getLastBackupAt,
   getReadingPreferences,
   moveItemToTrash,
   moveWorkspaceItem,
@@ -42,8 +47,10 @@ import { Sidebar } from "./Sidebar";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { TextNoteWorkspace } from "./editors/TextNoteWorkspace";
 import { CanvasWorkspace } from "./editors/CanvasWorkspace";
+import { PdfWorkspace } from "./editors/PdfWorkspace";
 import { DeckWorkspace } from "./flashcards/DeckWorkspace";
 import { TodayReviewView } from "./flashcards/TodayReviewView";
+import { ExamPrepView } from "./ExamPrepView";
 import { AllItemsView } from "./AllItemsView";
 import { TrashView } from "./TrashView";
 import { SettingsModal } from "./SettingsModal";
@@ -58,8 +65,10 @@ export function KomraWorkspace() {
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<
-    "item" | "all" | "review" | "trash"
+    "item" | "all" | "review" | "exam" | "trash"
   >("item");
+  const [activeFilterId, setActiveFilterId] = useState<string | null>(null);
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(null);
   const [readingPrefs, setReadingPrefs] = useState<ReadingPreferences>(
     DEFAULT_READING_PREFERENCES,
   );
@@ -94,6 +103,24 @@ export function KomraWorkspace() {
   const rawFlashcards = useLiveQuery(() => db.flashcards.toArray(), []);
   const rawTextContents = useLiveQuery(() => db.textContents.toArray(), []);
   const rawCanvasScenes = useLiveQuery(() => db.canvasScenes.toArray(), []);
+  const rawPdfDocuments = useLiveQuery(() => db.pdfDocuments.toArray(), []);
+  const rawSavedFilters = useLiveQuery(
+    () =>
+      activeWorkspaceId
+        ? db.savedFilters
+            .where("workspaceId")
+            .equals(activeWorkspaceId)
+            .toArray()
+        : Promise.resolve([] as SavedFilter[]),
+    [activeWorkspaceId],
+  );
+  const rawExams = useLiveQuery(
+    () =>
+      activeWorkspaceId
+        ? db.exams.where("workspaceId").equals(activeWorkspaceId).toArray()
+        : Promise.resolve([] as ExamPlan[]),
+    [activeWorkspaceId],
+  );
 
   const workspaces = useMemo(() => rawWorkspaces ?? [], [rawWorkspaces]);
   const allWorkspaceItems = useMemo(() => rawItems ?? [], [rawItems]);
@@ -107,6 +134,17 @@ export function KomraWorkspace() {
   );
   const allFlashcards = useMemo(() => rawFlashcards ?? [], [rawFlashcards]);
   const textContents = useMemo(() => rawTextContents ?? [], [rawTextContents]);
+  const savedFilters = useMemo(() => rawSavedFilters ?? [], [rawSavedFilters]);
+  const exams = useMemo(() => rawExams ?? [], [rawExams]);
+  const allWorkspaceTags = useMemo(() => {
+    const tagSet = new Set<string>();
+    for (const item of items) {
+      for (const tag of item.tags ?? []) {
+        tagSet.add(tag);
+      }
+    }
+    return Array.from(tagSet).sort();
+  }, [items]);
   const itemsById = useMemo(
     () => new Map(items.map((item) => [item.id, item])),
     [items],
@@ -118,8 +156,9 @@ export function KomraWorkspace() {
         textContents,
         canvasScenes: rawCanvasScenes ?? [],
         flashcards: allFlashcards,
+        pdfDocuments: rawPdfDocuments ?? [],
       }),
-    [items, textContents, rawCanvasScenes, allFlashcards],
+    [items, textContents, rawCanvasScenes, allFlashcards, rawPdfDocuments],
   );
 
   useEffect(() => {
@@ -152,10 +191,14 @@ export function KomraWorkspace() {
         if (item.parentId) parentSet.add(item.parentId);
       }
 
-      const savedReadingPrefs = await getReadingPreferences();
+      const [savedReadingPrefs, savedBackupAt] = await Promise.all([
+        getReadingPreferences(),
+        getLastBackupAt(),
+      ]);
       if (!active) return;
 
       setReadingPrefs(savedReadingPrefs);
+      setLastBackupAt(savedBackupAt);
       setExpandedIds(parentSet);
       setActiveWorkspaceId(targetWorkspaceId);
       setActiveItemId(targetItemId);
@@ -219,7 +262,8 @@ export function KomraWorkspace() {
         e.key.toLowerCase() === "p" &&
         activeView === "item" &&
         activeItem &&
-        activeItem.type !== "folder"
+        activeItem.type !== "folder" &&
+        activeItem.type !== "pdf"
       ) {
         e.preventDefault();
         setPrintItem(activeItem);
@@ -251,6 +295,33 @@ export function KomraWorkspace() {
     }
     return total;
   }, [dueCountByDeck]);
+
+  const nextExamCountdown = useMemo(() => {
+    if (exams.length === 0 || nowMs === 0) return null;
+    const startToday = new Date(nowMs);
+    startToday.setHours(0, 0, 0, 0);
+    const upcoming = [...exams]
+      .map((ex) => {
+        const d = new Date(ex.examDate);
+        d.setHours(0, 0, 0, 0);
+        return Math.round((d.getTime() - startToday.getTime()) / 86_400_000);
+      })
+      .filter((days) => days >= 0)
+      .sort((a, b) => a - b);
+    if (upcoming.length === 0) return null;
+    return upcoming[0] === 0 ? "Today" : `${upcoming[0]}d`;
+  }, [exams, nowMs]);
+
+  const backupRecommended = useMemo(() => {
+    if (nowMs === 0 || items.length < 6) return false;
+    if (!lastBackupAt) return true;
+    return nowMs - lastBackupAt > 7 * 86_400_000;
+  }, [items.length, lastBackupAt, nowMs]);
+
+  const activeSavedFilter = useMemo(
+    () => savedFilters.find((f) => f.id === activeFilterId) ?? null,
+    [savedFilters, activeFilterId],
+  );
 
   const closeSidebarOnMobile = useCallback(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
@@ -484,6 +555,10 @@ export function KomraWorkspace() {
         trashedCount={trashedItems.length}
         dueCountByDeck={dueCountByDeck}
         totalDueCount={totalDueCount}
+        nextExamCountdown={nextExamCountdown}
+        savedFilters={savedFilters}
+        activeFilterId={activeFilterId}
+        backupRecommended={backupRecommended}
         isCollapsed={sidebarCollapsed}
         width={sidebarWidth}
         expandedIds={expandedIds}
@@ -493,12 +568,26 @@ export function KomraWorkspace() {
         onCreateWorkspace={(name) => void handleCreateWorkspace(name)}
         onSelectItem={handleSelectItem}
         onSelectAllView={() => {
+          setActiveFilterId(null);
           setActiveView("all");
           closeSidebarOnMobile();
         }}
         onSelectReviewView={() => {
           setActiveView("review");
           closeSidebarOnMobile();
+        }}
+        onSelectExamView={() => {
+          setActiveView("exam");
+          closeSidebarOnMobile();
+        }}
+        onSelectSavedFilter={(filterId) => {
+          setActiveFilterId(filterId);
+          setActiveView("all");
+          closeSidebarOnMobile();
+        }}
+        onDeleteSavedFilter={(filterId) => {
+          if (activeFilterId === filterId) setActiveFilterId(null);
+          void deleteSavedFilter(filterId);
         }}
         onSelectTrashView={() => {
           setActiveView("trash");
@@ -570,11 +659,32 @@ export function KomraWorkspace() {
               flashcards={allFlashcards}
               onSelectItem={handleSelectItem}
             />
-          ) : activeView === "all" ? (
-            <AllItemsView
+          ) : activeView === "exam" ? (
+            <ExamPrepView
+              workspaceId={activeWorkspaceId}
               items={items}
+              flashcards={allFlashcards}
+              exams={exams}
               dueCountByDeck={dueCountByDeck}
               onSelectItem={handleSelectItem}
+            />
+          ) : activeView === "all" ? (
+            <AllItemsView
+              key={activeSavedFilter?.id ?? "all"}
+              workspaceId={activeWorkspaceId}
+              items={items}
+              allWorkspaceTags={allWorkspaceTags}
+              activeSavedFilter={activeSavedFilter}
+              dueCountByDeck={dueCountByDeck}
+              onSelectItem={handleSelectItem}
+              onSaveFilter={async (params) => {
+                const created = await createSavedFilter({
+                  workspaceId: activeWorkspaceId,
+                  ...params,
+                });
+                setActiveFilterId(created.id);
+              }}
+              onClearSavedFilter={() => setActiveFilterId(null)}
               onToggleFavorite={(id) => void handleToggleFavorite(id)}
               onDeleteItem={(id) => void handleMoveToTrash(id)}
               onCreateItem={(parentId, type) =>
@@ -585,8 +695,10 @@ export function KomraWorkspace() {
             activeItem.type === "folder" ? (
               <AllItemsView
                 key={activeItem.id}
+                workspaceId={activeWorkspaceId}
                 items={items}
                 folderItem={activeItem}
+                allWorkspaceTags={allWorkspaceTags}
                 dueCountByDeck={dueCountByDeck}
                 onSelectItem={handleSelectItem}
                 onRenameItem={(id, title) => void handleRenameItem(id, title)}
@@ -604,6 +716,7 @@ export function KomraWorkspace() {
                 key={activeItem.id}
                 item={activeItem}
                 items={items}
+                allWorkspaceTags={allWorkspaceTags}
                 textContents={textContents}
                 flashcards={allFlashcards}
                 readingPrefs={readingPrefs}
@@ -616,15 +729,27 @@ export function KomraWorkspace() {
               <CanvasWorkspace
                 key={activeItem.id}
                 itemId={activeItem.id}
+                itemTitle={activeItem.title}
                 backlinks={activeItemBacklinks}
                 onSelectItem={handleSelectItem}
                 onSavingChange={setIsSaving}
+              />
+            ) : activeItem.type === "pdf" ? (
+              <PdfWorkspace
+                key={activeItem.id}
+                item={activeItem}
+                items={items}
+                allWorkspaceTags={allWorkspaceTags}
+                backlinks={activeItemBacklinks}
+                onRenameItem={(id, title) => void handleRenameItem(id, title)}
+                onSelectItem={handleSelectItem}
               />
             ) : (
               <DeckWorkspace
                 key={activeItem.id}
                 deckItem={activeItem}
                 itemsById={itemsById}
+                allWorkspaceTags={allWorkspaceTags}
                 backlinks={activeItemBacklinks}
                 onRenameDeck={(id, title) => void handleRenameItem(id, title)}
                 onSelectItem={handleSelectItem}
@@ -715,6 +840,8 @@ export function KomraWorkspace() {
         workspace={activeWorkspace}
         readingPrefs={readingPrefs}
         onUpdateReadingPrefs={handleUpdateReadingPrefs}
+        lastBackupAt={lastBackupAt}
+        onBackupExported={(ts) => setLastBackupAt(ts)}
         stats={{ items: items.length, flashcards: allFlashcards.length }}
         onClose={() => setSettingsOpen(false)}
         onWorkspaceRestored={(next) => {

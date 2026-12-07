@@ -33,6 +33,7 @@ import {
   FlashcardMarkdown,
   FlashcardMediaView,
 } from "./flashcards/FlashcardMarkdown";
+import { ImageOcclusionView } from "./flashcards/ImageOcclusionView";
 
 interface PrintModalProps {
   isOpen: boolean;
@@ -120,6 +121,16 @@ function PrintableCardCell({
               typography={printTypography}
               context="overview"
             />
+            {card.kind === "image-occlusion" && card.occlusion && (
+              <div className="mt-1 flex justify-center">
+                <ImageOcclusionView
+                  occlusion={card.occlusion}
+                  side="front"
+                  compact
+                  forceLight
+                />
+              </div>
+            )}
             <FlashcardMediaView
               images={card.frontImages}
               drawing={card.frontDrawing}
@@ -149,6 +160,16 @@ function PrintableCardCell({
               typography={printTypography}
               context="overview"
             />
+            {card.kind === "image-occlusion" && card.occlusion && (
+              <div className="mt-1 flex justify-center">
+                <ImageOcclusionView
+                  occlusion={card.occlusion}
+                  side="back"
+                  compact
+                  forceLight
+                />
+              </div>
+            )}
             <FlashcardMediaView
               images={card.backImages}
               drawing={card.backDrawing}
@@ -189,6 +210,16 @@ function PrintableCardCell({
           typography={printTypography}
           context="overview"
         />
+        {card.kind === "image-occlusion" && card.occlusion && (
+          <div className="mt-1 flex justify-center">
+            <ImageOcclusionView
+              occlusion={card.occlusion}
+              side={isFront ? "front" : "back"}
+              compact
+              forceLight
+            />
+          </div>
+        )}
         <FlashcardMediaView
           images={images}
           drawing={drawing}

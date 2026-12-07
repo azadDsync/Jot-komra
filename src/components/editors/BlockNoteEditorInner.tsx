@@ -300,7 +300,8 @@ export default function BlockNoteEditorInner({
           candidate.id !== itemRef.current.id &&
           (candidate.type === "text" ||
             candidate.type === "canvas" ||
-            candidate.type === "deck"),
+            candidate.type === "deck" ||
+            candidate.type === "pdf"),
       );
 
       const matches = linkable
@@ -331,7 +332,9 @@ export default function BlockNoteEditorInner({
               ? "Note"
               : target.type === "canvas"
                 ? "Canvas"
-                : "Deck",
+                : target.type === "pdf"
+                  ? "PDF"
+                  : "Deck",
           group: "Link to Item",
           icon: (
             <ItemTypeIcon

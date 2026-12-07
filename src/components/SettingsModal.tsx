@@ -42,6 +42,8 @@ interface SettingsModalProps {
   workspace: Workspace | null;
   readingPrefs?: ReadingPreferences;
   onUpdateReadingPrefs?: (next: ReadingPreferences) => void;
+  lastBackupAt?: number | null;
+  onBackupExported?: (timestamp: number) => void;
   stats: {
     items: number;
     flashcards: number;
@@ -98,12 +100,15 @@ function SettingsModalInner({
   workspace,
   readingPrefs = DEFAULT_READING_PREFERENCES,
   onUpdateReadingPrefs,
+  lastBackupAt = null,
+  onBackupExported,
   stats,
   onClose,
   onWorkspaceRestored,
 }: Omit<SettingsModalProps, "isOpen">) {
   const { themeMode, setThemeMode } = useTheme();
   const [activeTab, setActiveTab] = useState<SettingsTab>("appearance");
+  const [openedNowMs] = useState(() => Date.now());
   const [wsNameDraft, setWsNameDraft] = useState(workspace?.name ?? "");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -156,6 +161,7 @@ function SettingsModalInner({
       `komra-backup-${new Date().toISOString().slice(0, 10)}.json`,
       "application/json;charset=utf-8",
     );
+    onBackupExported?.(backup.exportedAt);
     setStatusMessage("Backup exported as JSON.");
   };
 
@@ -806,7 +812,25 @@ function SettingsModalInner({
                 </div>
               )}
 
-              <div className="mt-6 flex flex-col gap-2.5">
+              <div className="mt-4 flex items-center justify-between rounded-xl border border-[var(--komra-border)] px-3.5 py-2.5 text-[12px]">
+                <span style={{ color: "var(--komra-text-secondary)" }}>
+                  Last workspace backup
+                </span>
+                <span
+                  className={`font-medium ${
+                    !lastBackupAt ||
+                    openedNowMs - lastBackupAt > 7 * 86_400_000
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400"
+                  }`}
+                >
+                  {lastBackupAt
+                    ? new Date(lastBackupAt).toLocaleString()
+                    : "Never exported"}
+                </span>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2.5">
                 <button
                   type="button"
                   onClick={() => void handleExport()}

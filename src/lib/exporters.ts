@@ -1,7 +1,11 @@
 import { db } from "./db";
 import { resolveWikiLinksInBlocksForExport } from "./links";
 import type { WorkspaceItem } from "./types";
-import { loadCanvasScene, loadTextContent } from "./workspace-actions";
+import {
+  loadCanvasScene,
+  loadPdfDocument,
+  loadTextContent,
+} from "./workspace-actions";
 
 export type ItemExportFormat =
   | "md"
@@ -9,7 +13,8 @@ export type ItemExportFormat =
   | "excalidraw"
   | "svg"
   | "png"
-  | "csv";
+  | "csv"
+  | "pdf";
 
 export function downloadBlob(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
@@ -188,6 +193,14 @@ export async function exportDeckAsCsv(item: WorkspaceItem): Promise<void> {
   );
 }
 
+export async function exportPdfOriginal(item: WorkspaceItem): Promise<void> {
+  const record = await loadPdfDocument(item.id);
+  if (!record?.dataUrl) return;
+  const res = await fetch(record.dataUrl);
+  const blob = await res.blob();
+  downloadBlob(blob, safeExportFilename(item.title, "pdf"));
+}
+
 export async function exportWorkspaceItem(
   item: WorkspaceItem,
   format: ItemExportFormat,
@@ -210,6 +223,9 @@ export async function exportWorkspaceItem(
       break;
     case "csv":
       await exportDeckAsCsv(item);
+      break;
+    case "pdf":
+      await exportPdfOriginal(item);
       break;
   }
 }

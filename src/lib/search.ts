@@ -1,6 +1,7 @@
 import type {
   CanvasSceneRecord,
   Flashcard,
+  PdfDocumentRecord,
   TextContentRecord,
   WorkspaceItem,
 } from "./types";
@@ -9,9 +10,16 @@ export interface WorkspaceSearchIndex {
   textByItem: Map<string, string>;
   canvasByItem: Map<string, string>;
   cardsByDeck: Map<string, string>;
+  pdfByItem?: Map<string, string>;
 }
 
-export type SearchMatchSource = "title" | "note" | "canvas" | "cards";
+export type SearchMatchSource =
+  | "title"
+  | "note"
+  | "canvas"
+  | "cards"
+  | "pdf"
+  | "tags";
 
 export interface SearchMatch {
   item: WorkspaceItem;
@@ -101,11 +109,13 @@ export function buildWorkspaceSearchIndex(params: {
   textContents: TextContentRecord[];
   canvasScenes: CanvasSceneRecord[];
   flashcards: Flashcard[];
+  pdfDocuments?: PdfDocumentRecord[];
 }): WorkspaceSearchIndex {
   const activeIds = new Set(params.items.map((i) => i.id));
   const textByItem = new Map<string, string>();
   const canvasByItem = new Map<string, string>();
   const cardsChunks = new Map<string, string[]>();
+  const pdfByItem = new Map<string, string>();
 
   for (const record of params.textContents) {
     if (!activeIds.has(record.itemId)) continue;
@@ -127,12 +137,22 @@ export function buildWorkspaceSearchIndex(params: {
     cardsChunks.set(card.deckId, list);
   }
 
+  for (const pdf of params.pdfDocuments ?? []) {
+    if (!activeIds.has(pdf.itemId)) continue;
+    const parts = [
+      pdf.fileName,
+      ...pdf.highlights.map((h) => h.text),
+    ].filter(Boolean);
+    const joined = parts.join(" · ").replace(/\s+/g, " ").trim();
+    if (joined) pdfByItem.set(pdf.itemId, joined);
+  }
+
   const cardsByDeck = new Map<string, string>();
   for (const [deckId, chunks] of cardsChunks.entries()) {
     cardsByDeck.set(deckId, chunks.join(" · ").replace(/\s+/g, " ").trim());
   }
 
-  return { textByItem, canvasByItem, cardsByDeck };
+  return { textByItem, canvasByItem, cardsByDeck, pdfByItem };
 }
 
 export function buildSearchSnippet(
@@ -187,12 +207,34 @@ export function searchWorkspaceItems(params: {
       continue;
     }
 
+    const tagsText = (item.tags ?? []).map((t) => `#${t}`).join(" ");
+    if (tagsText && tagsText.toLowerCase().includes(q.replace(/^#+/, ""))) {
+      matches.push({
+        item,
+        matchSource: "tags",
+        snippet: tagsText,
+        score: 3,
+      });
+      continue;
+    }
+
     const noteText = params.searchIndex?.textByItem.get(item.id);
     if (noteText && noteText.toLowerCase().includes(q)) {
       matches.push({
         item,
         matchSource: "note",
         snippet: buildSearchSnippet(noteText, q),
+        score: 2,
+      });
+      continue;
+    }
+
+    const pdfText = params.searchIndex?.pdfByItem?.get(item.id);
+    if (pdfText && pdfText.toLowerCase().includes(q)) {
+      matches.push({
+        item,
+        matchSource: "pdf",
+        snippet: buildSearchSnippet(pdfText, q),
         score: 2,
       });
       continue;

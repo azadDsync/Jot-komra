@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
+  Bookmark,
   CalendarCheck,
   Check,
   ChevronDown,
@@ -9,6 +10,7 @@ import {
   ChevronsUpDown,
   Download,
   FolderOpen,
+  GraduationCap,
   LayoutTemplate,
   PanelLeftClose,
   Plus,
@@ -19,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import type {
+  SavedFilter,
   Workspace,
   WorkspaceItem,
   WorkspaceItemType,
@@ -55,10 +58,14 @@ interface SidebarProps {
   items: WorkspaceItem[];
   searchIndex?: WorkspaceSearchIndex;
   activeItemId: string | null;
-  activeView: "item" | "all" | "review" | "trash";
+  activeView: "item" | "all" | "review" | "exam" | "trash";
   trashedCount: number;
   dueCountByDeck: Map<string, number>;
   totalDueCount: number;
+  nextExamCountdown?: string | null;
+  savedFilters?: SavedFilter[];
+  activeFilterId?: string | null;
+  backupRecommended?: boolean;
   isCollapsed: boolean;
   width: number;
   expandedIds: Set<string>;
@@ -69,6 +76,9 @@ interface SidebarProps {
   onSelectItem: (itemId: string) => void;
   onSelectAllView: () => void;
   onSelectReviewView: () => void;
+  onSelectExamView: () => void;
+  onSelectSavedFilter?: (filterId: string) => void;
+  onDeleteSavedFilter?: (filterId: string) => void;
   onSelectTrashView: () => void;
   onOpenImport: () => void;
   onOpenTemplates: () => void;
@@ -99,6 +109,10 @@ export function Sidebar({
   trashedCount,
   dueCountByDeck,
   totalDueCount,
+  nextExamCountdown = null,
+  savedFilters = [],
+  activeFilterId = null,
+  backupRecommended = false,
   isCollapsed,
   width,
   expandedIds,
@@ -109,6 +123,9 @@ export function Sidebar({
   onSelectItem,
   onSelectAllView,
   onSelectReviewView,
+  onSelectExamView,
+  onSelectSavedFilter,
+  onDeleteSavedFilter,
   onSelectTrashView,
   onOpenImport,
   onOpenTemplates,
@@ -496,6 +513,31 @@ export function Sidebar({
             </span>
           )}
         </button>
+
+        <button
+          type="button"
+          onClick={onSelectExamView}
+          style={{
+            backgroundColor:
+              activeView === "exam" ? "var(--komra-bg-active)" : undefined,
+          }}
+          className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+        >
+          <span className="flex items-center gap-2">
+            <GraduationCap size={15} className="text-[var(--komra-accent)]" />
+            <span
+              className={activeView === "exam" ? "font-medium" : ""}
+              style={{ color: "var(--komra-text-primary)" }}
+            >
+              Exam Prep
+            </span>
+          </span>
+          {nextExamCountdown && (
+            <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
+              {nextExamCountdown}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Scrollable Sections: Filtered View OR Favorites + Organize Tree */}
@@ -653,6 +695,62 @@ export function Sidebar({
                 </div>
               )}
             </div>
+
+            {/* Saved Filters Section (shown only when saved filters exist) */}
+            {savedFilters.length > 0 && (
+              <div className="mb-3">
+                <div
+                  className="px-1.5 py-1 text-[11.5px] font-medium"
+                  style={{ color: "var(--komra-text-muted)" }}
+                >
+                  Saved Filters
+                </div>
+                <div className="mt-0.5 flex flex-col gap-0.5">
+                  {savedFilters.map((filter) => {
+                    const active =
+                      activeView === "all" && activeFilterId === filter.id;
+                    return (
+                      <div
+                        key={filter.id}
+                        style={{
+                          backgroundColor: active
+                            ? "var(--komra-bg-active)"
+                            : undefined,
+                        }}
+                        className="group flex h-7 items-center justify-between rounded-md px-2 text-[12.5px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectSavedFilter?.(filter.id)}
+                          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                        >
+                          <Bookmark
+                            size={12.5}
+                            className="shrink-0 text-[var(--komra-accent)]"
+                          />
+                          <span
+                            className="truncate"
+                            style={{ color: "var(--komra-text-primary)" }}
+                          >
+                            {filter.name}
+                          </span>
+                        </button>
+                        {onDeleteSavedFilter && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteSavedFilter(filter.id)}
+                            aria-label={`Delete filter ${filter.name}`}
+                            className="hidden h-5 w-5 items-center justify-center rounded text-[var(--komra-text-muted)] hover:text-rose-500 group-hover:flex"
+                          >
+                            <X size={11} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Organize / Directory & Standalone Tree */}
             <div
@@ -882,10 +980,22 @@ export function Sidebar({
         <button
           type="button"
           onClick={onOpenSettings}
-          className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+          title={
+            backupRecommended
+              ? "Backup recommended — export JSON in Settings"
+              : "Settings & Backup"
+          }
+          className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
         >
-          <Settings size={15} className="text-[var(--komra-text-secondary)]" />
-          <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
+          <span className="flex items-center gap-2">
+            <Settings size={15} className="text-[var(--komra-text-secondary)]" />
+            <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
+          </span>
+          {backupRecommended && (
+            <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-medium text-amber-600 dark:text-amber-400">
+              Backup
+            </span>
+          )}
         </button>
       </div>
 

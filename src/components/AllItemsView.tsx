@@ -1,16 +1,25 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Palette, Plus, Search, Star, Trash2 } from "lucide-react";
+import { Bookmark, Palette, Plus, Search, Star, Tag, Trash2, X } from "lucide-react";
 import { resolveSubjectColor } from "@/lib/subject-themes";
-import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
+import type { SavedFilter, WorkspaceItem, WorkspaceItemType } from "@/lib/types";
+import {
+  updateWorkspaceItemCover,
+  updateWorkspaceItemTags,
+} from "@/lib/workspace-actions";
 import { ItemTypeIcon, itemTypeLabel } from "./ItemTypeIcon";
+import { CoverBanner } from "./CoverBanner";
 import { CreateItemPopover } from "./CreateItemPopover";
+import { ItemTagsControl } from "./ItemTagsControl";
 import { SubjectStylePicker } from "./SubjectStylePicker";
 
 interface AllItemsViewProps {
+  workspaceId: string;
   items: WorkspaceItem[];
   folderItem?: WorkspaceItem | null;
+  allWorkspaceTags?: string[];
+  activeSavedFilter?: SavedFilter | null;
   dueCountByDeck: Map<string, number>;
   onSelectItem: (id: string) => void;
   onRenameItem?: (id: string, title: string) => void;
@@ -18,19 +27,35 @@ interface AllItemsViewProps {
     id: string,
     style: { color?: string | null; icon?: string | null },
   ) => void;
+  onSaveFilter?: (params: {
+    name: string;
+    tags: string[];
+    types?: WorkspaceItemType[];
+    favoritesOnly?: boolean;
+    query?: string;
+  }) => Promise<void>;
+  onClearSavedFilter?: () => void;
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string, descendantCount: number) => void;
   onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
 }
 
-type FilterTab = "all" | "folder" | "text" | "canvas" | "deck" | "favorites";
+type FilterTab =
+  | "all"
+  | "folder"
+  | "text"
+  | "canvas"
+  | "deck"
+  | "pdf"
+  | "favorites";
 
 const TABS: { id: FilterTab; label: string }[] = [
   { id: "all", label: "All" },
   { id: "folder", label: "Folders" },
-  { id: "text", label: "Text Notes" },
+  { id: "text", label: "Notes" },
   { id: "canvas", label: "Canvases" },
   { id: "deck", label: "Decks" },
+  { id: "pdf", label: "PDFs" },
   { id: "favorites", label: "Favorites" },
 ];
 
@@ -49,16 +74,28 @@ function formatRelativeTime(ts: number): string {
 export function AllItemsView({
   items,
   folderItem = null,
+  allWorkspaceTags = [],
+  activeSavedFilter = null,
   dueCountByDeck,
   onSelectItem,
   onRenameItem,
   onUpdateItemStyle,
+  onSaveFilter,
+  onClearSavedFilter,
   onToggleFavorite,
   onDeleteItem,
   onCreateItem,
 }: AllItemsViewProps) {
-  const [tab, setTab] = useState<FilterTab>("all");
-  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<FilterTab>(() =>
+    activeSavedFilter?.favoritesOnly
+      ? "favorites"
+      : activeSavedFilter?.types?.[0] ?? "all",
+  );
+  const [query, setQuery] = useState(activeSavedFilter?.query ?? "");
+  const [selectedTags, setSelectedTags] = useState<string[]>(
+    activeSavedFilter?.tags ?? [],
+  );
+  const [savingFilterName, setSavingFilterName] = useState<string | null>(null);
   const [createAnchor, setCreateAnchor] = useState<DOMRect | null>(null);
   const [showStylePicker, setShowStylePicker] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -104,13 +141,36 @@ export function AllItemsView({
         if (tab !== "all") return item.type === tab;
         return true;
       })
-      .filter((item) => !q || item.title.toLowerCase().includes(q))
+      .filter((item) => {
+        if (selectedTags.length === 0) return true;
+        const itemTags = new Set(item.tags ?? []);
+        return selectedTags.every((t) => itemTags.has(t));
+      })
+      .filter(
+        (item) =>
+          !q ||
+          item.title.toLowerCase().includes(q) ||
+          (item.tags ?? []).some((t) => t.toLowerCase().includes(q)),
+      )
       .sort((a, b) => {
         if (a.type === "folder" && b.type !== "folder") return -1;
         if (a.type !== "folder" && b.type === "folder") return 1;
         return b.updatedAt - a.updatedAt;
       });
-  }, [scopedItems, tab, query]);
+  }, [scopedItems, tab, selectedTags, query]);
+
+  const scopeTags = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of scopedItems) {
+      for (const tag of item.tags ?? []) {
+        counts.set(tag, (counts.get(tag) ?? 0) + 1);
+      }
+    }
+    return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+  }, [scopedItems]);
+
+  const hasActiveFilterCriteria =
+    selectedTags.length > 0 || tab !== "all" || query.trim().length > 0;
 
   const commitFolderTitle = () => {
     if (!folderItem || !onRenameItem) return;
@@ -126,6 +186,12 @@ export function AllItemsView({
       <div className="mx-auto max-w-[960px] px-5 py-7 sm:px-10">
         {folderItem && (
           <div className="relative mb-6">
+            <CoverBanner
+              cover={folderItem.cover}
+              onChange={(nextCover) =>
+                void updateWorkspaceItemCover(folderItem.id, nextCover)
+              }
+            />
             <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium">
               <span
                 className="flex items-center gap-1.5"
@@ -184,6 +250,15 @@ export function AllItemsView({
               aria-label="Folder name"
               className="w-full bg-transparent text-[26px] font-bold tracking-tight text-[var(--komra-text-primary)] outline-none sm:text-[30px]"
             />
+            <div className="mt-2">
+              <ItemTagsControl
+                tags={folderItem.tags ?? []}
+                allWorkspaceTags={allWorkspaceTags}
+                onChange={(nextTags) =>
+                  void updateWorkspaceItemTags(folderItem.id, nextTags)
+                }
+              />
+            </div>
           </div>
         )}
 
@@ -247,6 +322,129 @@ export function AllItemsView({
             </button>
           </div>
         </div>
+
+        {(scopeTags.length > 0 || activeSavedFilter || hasActiveFilterCriteria) && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {activeSavedFilter && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--komra-accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--komra-accent)]">
+                  <Bookmark size={11} />
+                  {activeSavedFilter.name}
+                  {onClearSavedFilter && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTags([]);
+                        setTab("all");
+                        setQuery("");
+                        onClearSavedFilter();
+                      }}
+                      aria-label="Clear saved filter"
+                    >
+                      <X size={11} />
+                    </button>
+                  )}
+                </span>
+              )}
+
+              {scopeTags.map(([tag, count]) => {
+                const active = selectedTags.includes(tag);
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTags((prev) =>
+                        active ? prev.filter((t) => t !== tag) : [...prev, tag],
+                      )
+                    }
+                    style={{
+                      backgroundColor: active
+                        ? "var(--komra-accent-soft)"
+                        : "var(--komra-bg-secondary)",
+                      borderColor: active
+                        ? "var(--komra-accent)"
+                        : "var(--komra-border)",
+                      color: active
+                        ? "var(--komra-accent)"
+                        : "var(--komra-text-secondary)",
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
+                  >
+                    <Tag size={10} />
+                    <span>#{tag}</span>
+                    <span className="text-[10.5px] opacity-70">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {!folderItem && onSaveFilter && hasActiveFilterCriteria && (
+              <div className="flex items-center gap-1.5">
+                {savingFilterName !== null ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!savingFilterName.trim()) return;
+                      await onSaveFilter({
+                        name: savingFilterName.trim(),
+                        tags: selectedTags,
+                        types:
+                          tab !== "all" && tab !== "favorites"
+                            ? [tab]
+                            : undefined,
+                        favoritesOnly: tab === "favorites" || undefined,
+                        query: query.trim() || undefined,
+                      });
+                      setSavingFilterName(null);
+                    }}
+                    className="flex items-center gap-1"
+                  >
+                    <input
+                      autoFocus
+                      value={savingFilterName}
+                      onChange={(e) => setSavingFilterName(e.target.value)}
+                      placeholder="Filter name..."
+                      style={{
+                        backgroundColor: "var(--komra-bg-primary)",
+                        borderColor: "var(--komra-border)",
+                      }}
+                      className="h-7 w-36 rounded-md border px-2 text-[12px] text-[var(--komra-text-primary)] outline-none focus:border-[var(--komra-accent)]"
+                    />
+                    <button
+                      type="submit"
+                      className="h-7 rounded-md bg-[var(--komra-accent)] px-2.5 text-[11.5px] font-medium text-white"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSavingFilterName(null)}
+                      className="px-1 text-[11.5px] text-[var(--komra-text-muted)]"
+                    >
+                      Cancel
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSavingFilterName(
+                        selectedTags.length > 0
+                          ? `#${selectedTags[0]}`
+                          : "Saved view",
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-[var(--komra-accent)] hover:bg-[var(--komra-accent-soft)]"
+                  >
+                    <Bookmark size={11} />
+                    Save Filter
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Section Count */}
         <div
@@ -343,6 +541,14 @@ export function AllItemsView({
                             {dueCount} due
                           </span>
                         )}
+                        {(item.tags ?? []).slice(0, 3).map((tag) => (
+                          <span
+                            key={tag}
+                            className="hidden rounded-full bg-black/[0.045] px-2 py-0.2 text-[10.5px] text-[var(--komra-text-muted)] sm:inline dark:bg-white/[0.07]"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
                       </div>
                       <div
                         className="mt-0.5 flex items-center gap-2 text-[11.5px]"

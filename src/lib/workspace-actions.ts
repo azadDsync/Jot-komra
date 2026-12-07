@@ -1,13 +1,22 @@
 import { db } from "./db";
+import { extractTextFromBlocks } from "./search";
 import { applyCardReview, createInitialCardSchedule } from "./srs";
 import type {
   DeckTypographyStyle,
+  ExamPlan,
   Flashcard,
   FlashcardDrawingData,
   FlashcardImageAttachment,
+  FlashcardKind,
+  ImageOcclusionData,
+  ItemCover,
   KomraBackupPayload,
+  NoteRevision,
+  PdfDocumentRecord,
+  PdfHighlight,
   RatingChoice,
   ReadingPreferences,
+  SavedFilter,
   TextEditorMode,
   ThemeMode,
   Workspace,
@@ -70,6 +79,8 @@ function defaultTitleForType(type: WorkspaceItemType): string {
       return "Untitled Canvas";
     case "deck":
       return "Untitled Deck";
+    case "pdf":
+      return "Untitled PDF";
   }
 }
 
@@ -633,13 +644,27 @@ export async function deleteWorkspace(
 
   await db.transaction(
     "rw",
-    [db.workspaces, db.items, db.textContents, db.canvasScenes, db.flashcards],
+    [
+      db.workspaces,
+      db.items,
+      db.textContents,
+      db.canvasScenes,
+      db.flashcards,
+      db.pdfDocuments,
+      db.noteRevisions,
+      db.savedFilters,
+      db.exams,
+    ],
     async () => {
       await db.workspaces.delete(workspaceId);
+      await db.savedFilters.where("workspaceId").equals(workspaceId).delete();
+      await db.exams.where("workspaceId").equals(workspaceId).delete();
       if (itemIds.length > 0) {
         await db.items.bulkDelete(itemIds);
         await db.textContents.bulkDelete(itemIds);
         await db.canvasScenes.bulkDelete(itemIds);
+        await db.pdfDocuments.bulkDelete(itemIds);
+        await db.noteRevisions.where("itemId").anyOf(itemIds).delete();
         await db.flashcards.where("deckId").anyOf(itemIds).delete();
       }
     },
@@ -687,6 +712,8 @@ export async function createWorkspaceItem(params: {
   title?: string;
   color?: string;
   icon?: string;
+  tags?: string[];
+  cover?: ItemCover | null;
 }): Promise<WorkspaceItem> {
   const now = Date.now();
   const resolvedParentId = params.parentId;
@@ -716,6 +743,8 @@ export async function createWorkspaceItem(params: {
     order: maxOrder + 1,
     ...(params.color ? { color: params.color } : {}),
     ...(params.icon ? { icon: params.icon } : {}),
+    ...(params.tags && params.tags.length > 0 ? { tags: params.tags } : {}),
+    ...(params.cover ? { cover: params.cover } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -848,6 +877,39 @@ export async function updateWorkspaceItemStyle(
   await db.items.update(itemId, next);
 }
 
+export function normalizeTagLabel(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^#+/, "")
+    .replace(/\s+/g, "-")
+    .slice(0, 32);
+}
+
+export async function updateWorkspaceItemTags(
+  itemId: string,
+  tags: string[],
+): Promise<string[]> {
+  const normalized = Array.from(
+    new Set(tags.map(normalizeTagLabel).filter(Boolean)),
+  );
+  await db.items.update(itemId, {
+    tags: normalized.length > 0 ? normalized : undefined,
+    updatedAt: Date.now(),
+  });
+  return normalized;
+}
+
+export async function updateWorkspaceItemCover(
+  itemId: string,
+  cover: ItemCover | null,
+): Promise<void> {
+  await db.items.update(itemId, {
+    cover: cover ?? undefined,
+    updatedAt: Date.now(),
+  });
+}
+
 async function cloneItemTree(
   source: WorkspaceItem,
   targetParentId: string | null,
@@ -860,12 +922,14 @@ async function cloneItemTree(
     title: overrideTitle ?? source.title,
     color: source.color,
     icon: source.icon,
+    tags: source.tags,
+    cover: source.cover,
   });
 
   const now = Date.now();
   await db.transaction(
     "rw",
-    [db.textContents, db.canvasScenes, db.flashcards],
+    [db.textContents, db.canvasScenes, db.flashcards, db.pdfDocuments],
     async () => {
       if (source.type === "text") {
         const text = await db.textContents.get(source.id);
@@ -886,6 +950,17 @@ async function cloneItemTree(
             elements: structuredClone(scene.elements),
             appState: structuredClone(scene.appState),
             files: structuredClone(scene.files),
+            updatedAt: now,
+          });
+        }
+      }
+
+      if (source.type === "pdf") {
+        const pdf = await db.pdfDocuments.get(source.id);
+        if (pdf) {
+          await db.pdfDocuments.put({
+            ...structuredClone(pdf),
+            itemId: created.id,
             updatedAt: now,
           });
         }
@@ -1033,11 +1108,20 @@ export async function emptyWorkspaceTrash(workspaceId: string): Promise<void> {
 
   await db.transaction(
     "rw",
-    [db.items, db.textContents, db.canvasScenes, db.flashcards],
+    [
+      db.items,
+      db.textContents,
+      db.canvasScenes,
+      db.flashcards,
+      db.pdfDocuments,
+      db.noteRevisions,
+    ],
     async () => {
       await db.items.bulkDelete(ids);
       await db.textContents.bulkDelete(ids);
       await db.canvasScenes.bulkDelete(ids);
+      await db.pdfDocuments.bulkDelete(ids);
+      await db.noteRevisions.where("itemId").anyOf(ids).delete();
       await db.flashcards.where("deckId").anyOf(ids).delete();
     },
   );
@@ -1051,11 +1135,20 @@ export async function deleteWorkspaceItemRecursive(
 
   await db.transaction(
     "rw",
-    [db.items, db.textContents, db.canvasScenes, db.flashcards],
+    [
+      db.items,
+      db.textContents,
+      db.canvasScenes,
+      db.flashcards,
+      db.pdfDocuments,
+      db.noteRevisions,
+    ],
     async () => {
       await db.items.bulkDelete(idsToDelete);
       await db.textContents.bulkDelete(idsToDelete);
       await db.canvasScenes.bulkDelete(idsToDelete);
+      await db.pdfDocuments.bulkDelete(idsToDelete);
+      await db.noteRevisions.where("itemId").anyOf(idsToDelete).delete();
       await db.flashcards.where("deckId").anyOf(idsToDelete).delete();
     },
   );
@@ -1082,16 +1175,214 @@ function enqueueItemWrite(
   return next;
 }
 
+const REVISION_THROTTLE_MS = 5 * 60_000;
+const MAX_REVISIONS_PER_ITEM = 25;
+
+function summarizeTextBlocks(blocks: unknown[]): string {
+  const text = extractTextFromBlocks(blocks);
+  if (!text) return "Empty note";
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return `${words} ${words === 1 ? "word" : "words"} · ${blocks.length} ${
+    blocks.length === 1 ? "block" : "blocks"
+  }`;
+}
+
+function summarizeCanvasElements(elements: unknown[]): string {
+  if (!Array.isArray(elements)) return "Empty canvas";
+  const activeCount = elements.filter(
+    (el) =>
+      el &&
+      typeof el === "object" &&
+      (el as { isDeleted?: boolean }).isDeleted !== true,
+  ).length;
+  return activeCount === 0
+    ? "Empty canvas"
+    : `${activeCount} ${activeCount === 1 ? "shape" : "shapes"}`;
+}
+
+async function pruneOldRevisions(itemId: string): Promise<void> {
+  const existing = await db.noteRevisions
+    .where("itemId")
+    .equals(itemId)
+    .toArray();
+  if (existing.length <= MAX_REVISIONS_PER_ITEM) return;
+  existing.sort((a, b) => b.createdAt - a.createdAt);
+  const toRemove = existing.slice(MAX_REVISIONS_PER_ITEM).map((r) => r.id);
+  if (toRemove.length > 0) {
+    await db.noteRevisions.bulkDelete(toRemove);
+  }
+}
+
+async function maybeCaptureAutoRevision(params: {
+  itemId: string;
+  kind: "text" | "canvas";
+  blocks?: unknown[];
+  elements?: unknown[];
+  appState?: Record<string, unknown>;
+  now: number;
+}): Promise<void> {
+  const { itemId, kind, blocks, elements, appState, now } = params;
+  const recent = await db.noteRevisions
+    .where("itemId")
+    .equals(itemId)
+    .toArray();
+  recent.sort((a, b) => b.createdAt - a.createdAt);
+  const latest = recent[0];
+  if (latest && now - latest.createdAt < REVISION_THROTTLE_MS) {
+    return;
+  }
+
+  const item = await db.items.get(itemId);
+  if (!item) return;
+
+  if (kind === "text" && blocks) {
+    const text = extractTextFromBlocks(blocks);
+    if (!text) return;
+    if (latest?.kind === "text" && JSON.stringify(latest.blocks) === JSON.stringify(blocks)) {
+      return;
+    }
+    await db.noteRevisions.add({
+      id: makeId(),
+      itemId,
+      kind: "text",
+      titleSnapshot: item.title,
+      blocks: structuredClone(blocks),
+      summary: summarizeTextBlocks(blocks),
+      createdAt: now,
+    });
+  } else if (kind === "canvas" && elements) {
+    const activeCount = elements.filter(
+      (el) =>
+        el &&
+        typeof el === "object" &&
+        (el as { isDeleted?: boolean }).isDeleted !== true,
+    ).length;
+    if (activeCount === 0) return;
+    if (
+      latest?.kind === "canvas" &&
+      JSON.stringify(latest.elements) === JSON.stringify(elements)
+    ) {
+      return;
+    }
+    await db.noteRevisions.add({
+      id: makeId(),
+      itemId,
+      kind: "canvas",
+      titleSnapshot: item.title,
+      elements: structuredClone(elements),
+      appState: appState ? structuredClone(appState) : {},
+      summary: summarizeCanvasElements(elements),
+      createdAt: now,
+    });
+  }
+
+  await pruneOldRevisions(itemId);
+}
+
+export async function createManualRevisionSnapshot(
+  itemId: string,
+): Promise<NoteRevision | null> {
+  const item = await db.items.get(itemId);
+  if (!item || (item.type !== "text" && item.type !== "canvas")) return null;
+  const now = Date.now();
+
+  if (item.type === "text" && item.editorMode !== "canvas") {
+    const text = await db.textContents.get(itemId);
+    const blocks = text?.blocks ?? [];
+    const rev: NoteRevision = {
+      id: makeId(),
+      itemId,
+      kind: "text",
+      titleSnapshot: item.title,
+      blocks: structuredClone(blocks),
+      summary: summarizeTextBlocks(blocks),
+      createdAt: now,
+    };
+    await db.noteRevisions.add(rev);
+    await pruneOldRevisions(itemId);
+    return rev;
+  }
+
+  const scene = await db.canvasScenes.get(itemId);
+  const elements = scene?.elements ?? [];
+  const rev: NoteRevision = {
+    id: makeId(),
+    itemId,
+    kind: "canvas",
+    titleSnapshot: item.title,
+    elements: structuredClone(elements),
+    appState: scene?.appState ? structuredClone(scene.appState) : {},
+    summary: summarizeCanvasElements(elements),
+    createdAt: now,
+  };
+  await db.noteRevisions.add(rev);
+  await pruneOldRevisions(itemId);
+  return rev;
+}
+
+export async function listRevisionsForItem(
+  itemId: string,
+): Promise<NoteRevision[]> {
+  const rows = await db.noteRevisions.where("itemId").equals(itemId).toArray();
+  return rows.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export async function restoreNoteRevision(revisionId: string): Promise<boolean> {
+  const rev = await db.noteRevisions.get(revisionId);
+  if (!rev) return false;
+  await createManualRevisionSnapshot(rev.itemId);
+
+  const now = Date.now();
+  if (rev.kind === "text" && rev.blocks) {
+    await db.transaction("rw", [db.textContents, db.items], async () => {
+      await db.textContents.put({
+        itemId: rev.itemId,
+        blocks: structuredClone(rev.blocks!),
+        updatedAt: now,
+      });
+      await db.items.update(rev.itemId, { updatedAt: now });
+    });
+    return true;
+  }
+
+  if (rev.kind === "canvas" && rev.elements) {
+    const existing = await db.canvasScenes.get(rev.itemId);
+    await db.transaction("rw", [db.canvasScenes, db.items], async () => {
+      await db.canvasScenes.put({
+        itemId: rev.itemId,
+        elements: structuredClone(rev.elements!),
+        appState: rev.appState ? structuredClone(rev.appState) : {},
+        files: existing?.files ?? {},
+        updatedAt: now,
+      });
+      await db.items.update(rev.itemId, { updatedAt: now });
+    });
+    return true;
+  }
+
+  return false;
+}
+
 export async function saveTextBlocks(
   itemId: string,
   blocks: unknown[],
 ): Promise<void> {
   return enqueueItemWrite(pendingTextSaves, itemId, async () => {
     const now = Date.now();
-    await db.transaction("rw", [db.textContents, db.items], async () => {
-      await db.textContents.put({ itemId, blocks, updatedAt: now });
-      await db.items.update(itemId, { updatedAt: now });
-    });
+    await db.transaction(
+      "rw",
+      [db.textContents, db.items, db.noteRevisions],
+      async () => {
+        await db.textContents.put({ itemId, blocks, updatedAt: now });
+        await db.items.update(itemId, { updatedAt: now });
+        await maybeCaptureAutoRevision({
+          itemId,
+          kind: "text",
+          blocks,
+          now,
+        });
+      },
+    );
   });
 }
 
@@ -1113,16 +1404,27 @@ export async function saveCanvasScene(
 ): Promise<void> {
   return enqueueItemWrite(pendingCanvasSaves, itemId, async () => {
     const now = Date.now();
-    await db.transaction("rw", [db.canvasScenes, db.items], async () => {
-      await db.canvasScenes.put({
-        itemId,
-        elements: scene.elements,
-        appState: scene.appState,
-        files: scene.files,
-        updatedAt: now,
-      });
-      await db.items.update(itemId, { updatedAt: now });
-    });
+    await db.transaction(
+      "rw",
+      [db.canvasScenes, db.items, db.noteRevisions],
+      async () => {
+        await db.canvasScenes.put({
+          itemId,
+          elements: scene.elements,
+          appState: scene.appState,
+          files: scene.files,
+          updatedAt: now,
+        });
+        await db.items.update(itemId, { updatedAt: now });
+        await maybeCaptureAutoRevision({
+          itemId,
+          kind: "canvas",
+          elements: scene.elements,
+          appState: scene.appState,
+          now,
+        });
+      },
+    );
   });
 }
 
@@ -1134,9 +1436,170 @@ export async function loadCanvasScene(itemId: string) {
   return db.canvasScenes.get(itemId);
 }
 
+export async function savePdfDocument(record: {
+  itemId: string;
+  fileName: string;
+  fileSize: number;
+  pageCount: number;
+  dataUrl: string;
+  highlights?: PdfHighlight[];
+  lastPage?: number;
+}): Promise<PdfDocumentRecord> {
+  const now = Date.now();
+  const full: PdfDocumentRecord = {
+    itemId: record.itemId,
+    fileName: record.fileName,
+    fileSize: record.fileSize,
+    pageCount: record.pageCount,
+    dataUrl: record.dataUrl,
+    highlights: record.highlights ?? [],
+    lastPage: record.lastPage ?? 1,
+    updatedAt: now,
+  };
+  await db.transaction("rw", [db.pdfDocuments, db.items], async () => {
+    await db.pdfDocuments.put(full);
+    await db.items.update(record.itemId, { updatedAt: now });
+  });
+  return full;
+}
+
+export async function loadPdfDocument(itemId: string) {
+  return db.pdfDocuments.get(itemId);
+}
+
+export async function addPdfHighlight(
+  itemId: string,
+  highlight: Omit<PdfHighlight, "id" | "createdAt">,
+): Promise<PdfHighlight | null> {
+  const doc = await db.pdfDocuments.get(itemId);
+  if (!doc) return null;
+  const created: PdfHighlight = {
+    ...highlight,
+    id: makeId(),
+    createdAt: Date.now(),
+  };
+  await db.pdfDocuments.update(itemId, {
+    highlights: [...doc.highlights, created],
+    updatedAt: Date.now(),
+  });
+  return created;
+}
+
+export async function removePdfHighlight(
+  itemId: string,
+  highlightId: string,
+): Promise<void> {
+  const doc = await db.pdfDocuments.get(itemId);
+  if (!doc) return;
+  await db.pdfDocuments.update(itemId, {
+    highlights: doc.highlights.filter((h) => h.id !== highlightId),
+    updatedAt: Date.now(),
+  });
+}
+
+export async function updatePdfHighlightLink(
+  itemId: string,
+  highlightId: string,
+  links: { linkedItemId?: string; linkedCardId?: string },
+): Promise<void> {
+  const doc = await db.pdfDocuments.get(itemId);
+  if (!doc) return;
+  await db.pdfDocuments.update(itemId, {
+    highlights: doc.highlights.map((h) =>
+      h.id === highlightId ? { ...h, ...links } : h,
+    ),
+    updatedAt: Date.now(),
+  });
+}
+
+export async function updatePdfLastPage(
+  itemId: string,
+  page: number,
+): Promise<void> {
+  await db.pdfDocuments.update(itemId, { lastPage: page });
+}
+
+export async function createSavedFilter(params: {
+  workspaceId: string;
+  name: string;
+  tags: string[];
+  types?: WorkspaceItemType[];
+  favoritesOnly?: boolean;
+  query?: string;
+}): Promise<SavedFilter> {
+  const record: SavedFilter = {
+    id: makeId(),
+    workspaceId: params.workspaceId,
+    name: params.name.trim() || "Saved Filter",
+    tags: Array.from(
+      new Set(params.tags.map(normalizeTagLabel).filter(Boolean)),
+    ),
+    ...(params.types && params.types.length > 0 ? { types: params.types } : {}),
+    ...(params.favoritesOnly ? { favoritesOnly: true } : {}),
+    ...(params.query?.trim() ? { query: params.query.trim() } : {}),
+    createdAt: Date.now(),
+  };
+  await db.savedFilters.add(record);
+  return record;
+}
+
+export async function deleteSavedFilter(filterId: string): Promise<void> {
+  await db.savedFilters.delete(filterId);
+}
+
+export async function createExamPlan(params: {
+  workspaceId: string;
+  title: string;
+  examDate: number;
+  folderIds: string[];
+  tags: string[];
+}): Promise<ExamPlan> {
+  const now = Date.now();
+  const plan: ExamPlan = {
+    id: makeId(),
+    workspaceId: params.workspaceId,
+    title: params.title.trim() || "Upcoming Exam",
+    examDate: params.examDate,
+    folderIds: params.folderIds,
+    tags: Array.from(
+      new Set(params.tags.map(normalizeTagLabel).filter(Boolean)),
+    ),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.exams.add(plan);
+  return plan;
+}
+
+export async function updateExamPlan(
+  examId: string,
+  patch: Partial<Pick<ExamPlan, "title" | "examDate" | "folderIds" | "tags">>,
+): Promise<void> {
+  const normalizedTags = patch.tags
+    ? Array.from(new Set(patch.tags.map(normalizeTagLabel).filter(Boolean)))
+    : undefined;
+  await db.exams.update(examId, {
+    ...(patch.title !== undefined
+      ? { title: patch.title.trim() || "Upcoming Exam" }
+      : {}),
+    ...(patch.examDate !== undefined ? { examDate: patch.examDate } : {}),
+    ...(patch.folderIds !== undefined ? { folderIds: patch.folderIds } : {}),
+    ...(normalizedTags !== undefined ? { tags: normalizedTags } : {}),
+    updatedAt: Date.now(),
+  });
+}
+
+export async function deleteExamPlan(examId: string): Promise<void> {
+  await db.exams.delete(examId);
+}
+
 export interface FlashcardContentInput {
+  kind?: FlashcardKind;
   front: string;
   back: string;
+  clozeText?: string;
+  clozeTarget?: number;
+  occlusion?: ImageOcclusionData;
   frontImages?: FlashcardImageAttachment[];
   backImages?: FlashcardImageAttachment[];
   frontDrawing?: FlashcardDrawingData | null;
@@ -1155,8 +1618,14 @@ function buildFlashcardRecord(
   return {
     id: makeId(),
     deckId,
+    ...(input.kind && input.kind !== "basic" ? { kind: input.kind } : {}),
     front: input.front.trim(),
     back: input.back.trim(),
+    ...(input.clozeText !== undefined ? { clozeText: input.clozeText } : {}),
+    ...(input.clozeTarget !== undefined
+      ? { clozeTarget: input.clozeTarget }
+      : {}),
+    ...(input.occlusion ? { occlusion: input.occlusion } : {}),
     ...(input.frontImages && input.frontImages.length > 0
       ? { frontImages: input.frontImages }
       : {}),
@@ -1223,8 +1692,18 @@ export async function updateFlashcardContent(
       : input;
 
   await db.flashcards.update(cardId, {
+    ...(normalized.kind !== undefined ? { kind: normalized.kind } : {}),
     front: normalized.front.trim(),
     back: normalized.back.trim(),
+    ...(normalized.clozeText !== undefined
+      ? { clozeText: normalized.clozeText }
+      : {}),
+    ...(normalized.clozeTarget !== undefined
+      ? { clozeTarget: normalized.clozeTarget }
+      : {}),
+    ...(normalized.occlusion !== undefined
+      ? { occlusion: normalized.occlusion }
+      : {}),
     frontImages: normalized.frontImages ?? [],
     backImages: normalized.backImages ?? [],
     frontDrawing: normalized.frontDrawing ?? null,
@@ -1298,24 +1777,49 @@ export async function saveReadingPreferences(
   await savePreference("readingPreferences", prefs);
 }
 
-export async function exportWorkspaceBackup(): Promise<KomraBackupPayload> {
-  const [workspaces, items, textContents, canvasScenes, flashcards] =
-    await Promise.all([
-      db.workspaces.toArray(),
-      db.items.toArray(),
-      db.textContents.toArray(),
-      db.canvasScenes.toArray(),
-      db.flashcards.toArray(),
-    ]);
+export async function getLastBackupAt(): Promise<number | null> {
+  const val = await getPreference<number>("lastBackupAt");
+  return typeof val === "number" && Number.isFinite(val) ? val : null;
+}
 
-  return {
-    version: 1,
-    exportedAt: Date.now(),
+export async function exportWorkspaceBackup(): Promise<KomraBackupPayload> {
+  const exportedAt = Date.now();
+  const [
     workspaces,
     items,
     textContents,
     canvasScenes,
     flashcards,
+    pdfDocuments,
+    noteRevisions,
+    savedFilters,
+    exams,
+  ] = await Promise.all([
+    db.workspaces.toArray(),
+    db.items.toArray(),
+    db.textContents.toArray(),
+    db.canvasScenes.toArray(),
+    db.flashcards.toArray(),
+    db.pdfDocuments.toArray(),
+    db.noteRevisions.toArray(),
+    db.savedFilters.toArray(),
+    db.exams.toArray(),
+  ]);
+
+  await savePreference("lastBackupAt", exportedAt);
+
+  return {
+    version: 1,
+    exportedAt,
+    workspaces,
+    items,
+    textContents,
+    canvasScenes,
+    flashcards,
+    pdfDocuments,
+    noteRevisions,
+    savedFilters,
+    exams,
   };
 }
 
@@ -1339,6 +1843,10 @@ export async function importWorkspaceBackup(
       db.textContents,
       db.canvasScenes,
       db.flashcards,
+      db.pdfDocuments,
+      db.noteRevisions,
+      db.savedFilters,
+      db.exams,
       db.preferences,
     ],
     async () => {
@@ -1348,6 +1856,10 @@ export async function importWorkspaceBackup(
         db.textContents.clear(),
         db.canvasScenes.clear(),
         db.flashcards.clear(),
+        db.pdfDocuments.clear(),
+        db.noteRevisions.clear(),
+        db.savedFilters.clear(),
+        db.exams.clear(),
       ]);
 
       if (payload.workspaces.length > 0) {
@@ -1364,6 +1876,18 @@ export async function importWorkspaceBackup(
       }
       if (Array.isArray(payload.flashcards) && payload.flashcards.length > 0) {
         await db.flashcards.bulkPut(payload.flashcards);
+      }
+      if (Array.isArray(payload.pdfDocuments) && payload.pdfDocuments.length > 0) {
+        await db.pdfDocuments.bulkPut(payload.pdfDocuments);
+      }
+      if (Array.isArray(payload.noteRevisions) && payload.noteRevisions.length > 0) {
+        await db.noteRevisions.bulkPut(payload.noteRevisions);
+      }
+      if (Array.isArray(payload.savedFilters) && payload.savedFilters.length > 0) {
+        await db.savedFilters.bulkPut(payload.savedFilters);
+      }
+      if (Array.isArray(payload.exams) && payload.exams.length > 0) {
+        await db.exams.bulkPut(payload.exams);
       }
     },
   );
@@ -1393,6 +1917,10 @@ export async function resetStarterWorkspace(): Promise<{
       db.textContents,
       db.canvasScenes,
       db.flashcards,
+      db.pdfDocuments,
+      db.noteRevisions,
+      db.savedFilters,
+      db.exams,
       db.preferences,
     ],
     async () => {
@@ -1402,6 +1930,10 @@ export async function resetStarterWorkspace(): Promise<{
         db.textContents.clear(),
         db.canvasScenes.clear(),
         db.flashcards.clear(),
+        db.pdfDocuments.clear(),
+        db.noteRevisions.clear(),
+        db.savedFilters.clear(),
+        db.exams.clear(),
         db.preferences.delete(SEED_FLAG_KEY),
       ]);
     },

@@ -30,7 +30,7 @@ interface WorkspaceHeaderProps {
   workspace: Workspace | null;
   items: WorkspaceItem[];
   activeItem: WorkspaceItem | null;
-  activeView: "item" | "all" | "review" | "trash";
+  activeView: "item" | "all" | "review" | "exam" | "trash";
   isSidebarCollapsed: boolean;
   isSaving: boolean;
   onExpandSidebar: () => void;
@@ -110,6 +110,9 @@ export function WorkspaceHeader({
         { format: "png", label: "PNG Image (.png)" },
       ];
     }
+    if (activeItem.type === "pdf") {
+      return [{ format: "pdf", label: "Download PDF (.pdf)" }];
+    }
     return [{ format: "csv", label: "Flashcards CSV (.csv)" }];
   }, [activeItem]);
 
@@ -175,6 +178,7 @@ export function WorkspaceHeader({
 
           {activeView === "all" ||
           activeView === "review" ||
+          activeView === "exam" ||
           activeView === "trash" ? (
             <>
               <ChevronRight
@@ -189,7 +193,9 @@ export function WorkspaceHeader({
                   ? "Trash"
                   : activeView === "review"
                     ? "Today's Review"
-                    : "All Items"}
+                    : activeView === "exam"
+                      ? "Exam Prep"
+                      : "All Items"}
               </span>
             </>
           ) : (
@@ -353,16 +359,18 @@ export function WorkspaceHeader({
 
         {activeView === "item" && activeItem && exportOptions.length > 0 && (
           <>
-            <button
-              type="button"
-              title="Print / Save PDF (Ctrl+P)"
-              aria-label="Print current item"
-              onClick={() => onPrintItem(activeItem)}
-              className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
-            >
-              <Printer size={14} />
-              <span className="hidden md:inline">Print</span>
-            </button>
+            {activeItem.type !== "pdf" && (
+              <button
+                type="button"
+                title="Print / Save PDF (Ctrl+P)"
+                aria-label="Print current item"
+                onClick={() => onPrintItem(activeItem)}
+                className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+              >
+                <Printer size={14} />
+                <span className="hidden md:inline">Print</span>
+              </button>
+            )}
 
             <div ref={exportMenuRef} className="relative">
             <button
@@ -389,7 +397,14 @@ export function WorkspaceHeader({
                   className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase"
                   style={{ color: "var(--komra-text-muted)" }}
                 >
-                  Export {activeItem.type === "deck" ? "Deck" : activeItem.type === "canvas" ? "Canvas" : "Note"}
+                  Export{" "}
+                  {activeItem.type === "deck"
+                    ? "Deck"
+                    : activeItem.type === "canvas"
+                      ? "Canvas"
+                      : activeItem.type === "pdf"
+                        ? "PDF"
+                        : "Note"}
                 </div>
                 {exportOptions.map((opt) => (
                   <button

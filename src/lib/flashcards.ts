@@ -185,3 +185,78 @@ export function parseBulkCardInput(params: {
 
   return cards;
 }
+
+const CLOZE_TOKEN_RE = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/gi;
+
+export function parseClozeIndices(text: string): number[] {
+  const seen = new Set<number>();
+  CLOZE_TOKEN_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = CLOZE_TOKEN_RE.exec(text)) !== null) {
+    const idx = Number(match[1]);
+    if (Number.isFinite(idx) && idx > 0) {
+      seen.add(idx);
+    }
+  }
+  return Array.from(seen).sort((a, b) => a - b);
+}
+
+export function nextAvailableClozeIndex(text: string): number {
+  const existing = parseClozeIndices(text);
+  return existing.length > 0 ? Math.max(...existing) + 1 : 1;
+}
+
+export function renderClozeSides(params: {
+  clozeText: string;
+  targetIndex: number;
+  extraNote?: string;
+}): { front: string; back: string } {
+  const { clozeText, targetIndex, extraNote } = params;
+  const trimmed = clozeText.trim();
+  if (!trimmed) return { front: "", back: "" };
+
+  const front = trimmed.replace(
+    CLOZE_TOKEN_RE,
+    (_full, numStr: string, _answer: string, hint?: string) => {
+      if (Number(numStr) === targetIndex) {
+        const cleanHint = hint?.trim();
+        return cleanHint ? `**[ ${cleanHint} ]**` : "**[ ... ]**";
+      }
+      return _answer;
+    },
+  );
+
+  const revealed = trimmed.replace(
+    CLOZE_TOKEN_RE,
+    (_full, numStr: string, answer: string) => {
+      if (Number(numStr) === targetIndex) {
+        return `**${answer}**`;
+      }
+      return answer;
+    },
+  );
+
+  const extra = extraNote?.trim();
+  const back = extra ? `${revealed}\n\n---\n\n${extra}` : revealed;
+  return { front, back };
+}
+
+export function wrapSelectionAsCloze(params: {
+  raw: string;
+  start: number;
+  end: number;
+  index: number;
+  fallbackWord?: string;
+}): { text: string; selectionStart: number; selectionEnd: number } {
+  const { raw, start, end, index, fallbackWord = "answer" } = params;
+  const selected = raw.slice(start, end);
+  const inner = selected.trim() || fallbackWord;
+  const token = `{{c${index}::${inner}}}`;
+  const text = raw.slice(0, start) + token + raw.slice(end);
+  const prefixLen = `{{c${index}::`.length;
+  return {
+    text,
+    selectionStart: start + prefixLen,
+    selectionEnd: start + prefixLen + inner.length,
+  };
+}

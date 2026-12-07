@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
   ArrowUpRight,
@@ -19,8 +19,12 @@ import {
   DEFAULT_DECK_STYLE,
   FONT_FAMILY_OPTIONS,
   hasFlashcardSideContent,
+  nextAvailableClozeIndex,
+  parseClozeIndices,
+  renderClozeSides,
   resolveDeckTypography,
   TEXT_SIZE_OPTIONS,
+  wrapSelectionAsCloze,
 } from "@/lib/flashcards";
 import { formatStoredInterval, getCardStageLabel } from "@/lib/srs";
 import type {
@@ -28,26 +32,36 @@ import type {
   Flashcard,
   FlashcardDrawingData,
   FlashcardImageAttachment,
+  FlashcardKind,
+  OcclusionMaskBox,
   WorkspaceItem,
 } from "@/lib/types";
 import {
   createFlashcard,
+  createFlashcardsBulk,
   deleteFlashcard,
   getPreference,
   savePreference,
   updateFlashcardContent,
+  updateWorkspaceItemCover,
+  updateWorkspaceItemTags,
 } from "@/lib/workspace-actions";
 import type { BacklinkEntry } from "@/lib/links";
 import { BacklinksPanel } from "../BacklinksPanel";
+import { CoverBanner } from "../CoverBanner";
+import { ItemTagsControl } from "../ItemTagsControl";
 import { BulkCreateCardsModal } from "./BulkCreateCardsModal";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
 import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
 import { FlashcardSideEditor } from "./FlashcardSideEditor";
 import { FlashcardStudySession } from "./FlashcardStudySession";
+import { ImageOcclusionEditor } from "./ImageOcclusionEditor";
+import { ImageOcclusionView } from "./ImageOcclusionView";
 
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
   itemsById?: Map<string, WorkspaceItem>;
+  allWorkspaceTags?: string[];
   backlinks?: BacklinkEntry[];
   onRenameDeck: (id: string, title: string) => void;
   onSelectItem?: (id: string) => void;
@@ -69,6 +83,7 @@ function formatNextDueLabel(nextReviewDate: number, nowMs: number): string {
 export function DeckWorkspace({
   deckItem,
   itemsById,
+  allWorkspaceTags = [],
   backlinks = [],
   onRenameDeck,
   onSelectItem,
@@ -87,8 +102,23 @@ export function DeckWorkspace({
   const [showComposer, setShowComposer] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [composerKind, setComposerKind] = useState<FlashcardKind>("basic");
   const [frontDraft, setFrontDraft] = useState("");
   const [backDraft, setBackDraft] = useState("");
+  const [clozeDraft, setClozeDraft] = useState("");
+  const [clozeExtraNote, setClozeExtraNote] = useState("");
+  const [clozeTargetEdit, setClozeTargetEdit] = useState<number>(1);
+  const [occlusionImageUrl, setOcclusionImageUrl] = useState("");
+  const [occlusionImageName, setOcclusionImageName] = useState<string | undefined>(
+    undefined,
+  );
+  const [occlusionBoxes, setOcclusionBoxes] = useState<OcclusionMaskBox[]>([]);
+  const [occlusionHideMode, setOcclusionHideMode] = useState<
+    "hide-all-guess-one" | "hide-one"
+  >("hide-all-guess-one");
+  const [occlusionCaption, setOcclusionCaption] = useState("");
+  const [occlusionActiveBoxId, setOcclusionActiveBoxId] = useState<string>("");
+  const clozeTextareaRef = useRef<HTMLTextAreaElement>(null);
   const [frontImages, setFrontImages] = useState<FlashcardImageAttachment[]>([]);
   const [backImages, setBackImages] = useState<FlashcardImageAttachment[]>([]);
   const [frontDrawing, setFrontDrawing] = useState<FlashcardDrawingData | null>(
@@ -172,8 +202,18 @@ export function DeckWorkspace({
 
   const openAddCard = () => {
     setEditingCardId(null);
+    setComposerKind("basic");
     setFrontDraft("");
     setBackDraft("");
+    setClozeDraft("");
+    setClozeExtraNote("");
+    setClozeTargetEdit(1);
+    setOcclusionImageUrl("");
+    setOcclusionImageName(undefined);
+    setOcclusionBoxes([]);
+    setOcclusionHideMode("hide-all-guess-one");
+    setOcclusionCaption("");
+    setOcclusionActiveBoxId("");
     setFrontImages([]);
     setBackImages([]);
     setFrontDrawing(null);
@@ -184,8 +224,19 @@ export function DeckWorkspace({
 
   const openEditCard = (card: Flashcard) => {
     setEditingCardId(card.id);
+    const kind: FlashcardKind = card.kind ?? "basic";
+    setComposerKind(kind);
     setFrontDraft(card.front);
     setBackDraft(card.back);
+    setClozeDraft(card.clozeText ?? "");
+    setClozeExtraNote("");
+    setClozeTargetEdit(card.clozeTarget ?? 1);
+    setOcclusionImageUrl(card.occlusion?.imageDataUrl ?? "");
+    setOcclusionImageName(card.occlusion?.imageName);
+    setOcclusionBoxes(card.occlusion?.boxes ?? []);
+    setOcclusionHideMode(card.occlusion?.hideMode ?? "hide-all-guess-one");
+    setOcclusionCaption(card.occlusion?.caption ?? "");
+    setOcclusionActiveBoxId(card.occlusion?.activeBoxId ?? "");
     setFrontImages(card.frontImages ?? []);
     setBackImages(card.backImages ?? []);
     setFrontDrawing(card.frontDrawing ?? null);
@@ -194,32 +245,150 @@ export function DeckWorkspace({
     setShowComposer(true);
   };
 
+  const clozeIndices = useMemo(
+    () => parseClozeIndices(clozeDraft),
+    [clozeDraft],
+  );
+
   const canSaveCard =
-    hasFlashcardSideContent({
-      text: frontDraft,
-      images: frontImages,
-      drawing: frontDrawing,
-    }) &&
-    hasFlashcardSideContent({
-      text: backDraft,
-      images: backImages,
-      drawing: backDrawing,
-    });
+    composerKind === "basic"
+      ? hasFlashcardSideContent({
+          text: frontDraft,
+          images: frontImages,
+          drawing: frontDrawing,
+        }) &&
+        hasFlashcardSideContent({
+          text: backDraft,
+          images: backImages,
+          drawing: backDrawing,
+        })
+      : composerKind === "cloze"
+        ? clozeIndices.length > 0
+        : Boolean(occlusionImageUrl && occlusionBoxes.length > 0);
 
   const submitCardForm = async () => {
     if (!canSaveCard) return;
 
+    const stylePayload =
+      cardStyleOverride && Object.keys(cardStyleOverride).length > 0
+        ? cardStyleOverride
+        : undefined;
+
+    if (composerKind === "cloze") {
+      if (editingCardId) {
+        const targetIndex = clozeIndices.includes(clozeTargetEdit)
+          ? clozeTargetEdit
+          : clozeIndices[0];
+        const rendered = renderClozeSides({
+          clozeText: clozeDraft,
+          targetIndex,
+          extraNote: clozeExtraNote,
+        });
+        await updateFlashcardContent(editingCardId, {
+          kind: "cloze",
+          front: rendered.front,
+          back: rendered.back,
+          clozeText: clozeDraft.trim(),
+          clozeTarget: targetIndex,
+          cardStyle: stylePayload,
+        });
+        setShowComposer(false);
+        setEditingCardId(null);
+      } else {
+        const generated = clozeIndices.map((targetIndex) => {
+          const rendered = renderClozeSides({
+            clozeText: clozeDraft,
+            targetIndex,
+            extraNote: clozeExtraNote,
+          });
+          return {
+            kind: "cloze" as const,
+            front: rendered.front,
+            back: rendered.back,
+            clozeText: clozeDraft.trim(),
+            clozeTarget: targetIndex,
+            cardStyle: stylePayload,
+          };
+        });
+        await createFlashcardsBulk({
+          deckId: deckItem.id,
+          cards: generated,
+        });
+        setClozeDraft("");
+        setClozeExtraNote("");
+        setCardStyleOverride(undefined);
+      }
+      setNowMs(Date.now());
+      return;
+    }
+
+    if (composerKind === "image-occlusion") {
+      if (editingCardId) {
+        const fallbackActiveId =
+          occlusionBoxes.find((b) => b.id === occlusionActiveBoxId)?.id ??
+          occlusionBoxes[0].id;
+        const promptTitle = occlusionCaption.trim() || "Identify masked label";
+        await updateFlashcardContent(editingCardId, {
+          kind: "image-occlusion",
+          front: promptTitle,
+          back: promptTitle,
+          occlusion: {
+            imageDataUrl: occlusionImageUrl,
+            imageName: occlusionImageName,
+            boxes: occlusionBoxes,
+            activeBoxId: fallbackActiveId,
+            hideMode: occlusionHideMode,
+            caption: occlusionCaption.trim() || undefined,
+          },
+          cardStyle: stylePayload,
+        });
+        setShowComposer(false);
+        setEditingCardId(null);
+      } else {
+        const promptBase = occlusionCaption.trim() || "Identify masked label";
+        const generated = occlusionBoxes.map((box, idx) => ({
+          kind: "image-occlusion" as const,
+          front:
+            occlusionBoxes.length > 1
+              ? `${promptBase} (#${idx + 1})`
+              : promptBase,
+          back:
+            occlusionBoxes.length > 1
+              ? `${promptBase} (#${idx + 1})`
+              : promptBase,
+          occlusion: {
+            imageDataUrl: occlusionImageUrl,
+            imageName: occlusionImageName,
+            boxes: occlusionBoxes,
+            activeBoxId: box.id,
+            hideMode: occlusionHideMode,
+            caption: occlusionCaption.trim() || undefined,
+          },
+          cardStyle: stylePayload,
+        }));
+        await createFlashcardsBulk({
+          deckId: deckItem.id,
+          cards: generated,
+        });
+        setOcclusionImageUrl("");
+        setOcclusionImageName(undefined);
+        setOcclusionBoxes([]);
+        setOcclusionCaption("");
+        setCardStyleOverride(undefined);
+      }
+      setNowMs(Date.now());
+      return;
+    }
+
     const payload = {
+      kind: "basic" as const,
       front: frontDraft,
       back: backDraft,
       frontImages,
       backImages,
       frontDrawing,
       backDrawing,
-      cardStyle:
-        cardStyleOverride && Object.keys(cardStyleOverride).length > 0
-          ? cardStyleOverride
-          : undefined,
+      cardStyle: stylePayload,
     };
 
     if (editingCardId) {
@@ -276,6 +445,12 @@ export function DeckWorkspace({
   return (
     <div className="komra-scroll h-full w-full overflow-y-auto">
       <div className="mx-auto max-w-[920px] px-5 py-8 sm:px-10">
+        <CoverBanner
+          cover={deckItem.cover}
+          onChange={(nextCover) =>
+            void updateWorkspaceItemCover(deckItem.id, nextCover)
+          }
+        />
         <div
           className="flex flex-col gap-4 border-b pb-5"
           style={{ borderColor: "var(--komra-border)" }}
@@ -317,6 +492,15 @@ export function DeckWorkspace({
               <span>{cards.length} total</span>
               <span aria-hidden="true">·</span>
               <span>{masteredCount} long-term</span>
+            </div>
+            <div className="mt-2">
+              <ItemTagsControl
+                tags={deckItem.tags ?? []}
+                allWorkspaceTags={allWorkspaceTags}
+                onChange={(nextTags) =>
+                  void updateWorkspaceItemTags(deckItem.id, nextTags)
+                }
+              />
             </div>
           </div>
 
@@ -385,12 +569,54 @@ export function DeckWorkspace({
             className="mt-6 rounded-xl border p-4 shadow-sm"
           >
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h3
-                className="text-[14px] font-semibold"
-                style={{ color: "var(--komra-text-primary)" }}
-              >
-                {editingCardId ? "Edit Flashcard" : "Create New Flashcard"}
-              </h3>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h3
+                  className="text-[14px] font-semibold"
+                  style={{ color: "var(--komra-text-primary)" }}
+                >
+                  {editingCardId ? "Edit Flashcard" : "Create New Flashcard"}
+                </h3>
+
+                {!editingCardId && (
+                  <div
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="inline-flex rounded-lg border p-0.5 text-[11.5px]"
+                  >
+                    {(
+                      [
+                        ["basic", "Basic"],
+                        ["cloze", "Cloze"],
+                        ["image-occlusion", "Image Occlusion"],
+                      ] as [FlashcardKind, string][]
+                    ).map(([kindId, label]) => {
+                      const active = composerKind === kindId;
+                      return (
+                        <button
+                          key={kindId}
+                          type="button"
+                          onClick={() => setComposerKind(kindId)}
+                          style={{
+                            backgroundColor: active
+                              ? "var(--komra-bg-elevated)"
+                              : "transparent",
+                            color: active
+                              ? "var(--komra-text-primary)"
+                              : "var(--komra-text-secondary)",
+                          }}
+                          className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
+                            active ? "shadow-xs" : ""
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 {/* Per-card optional font/size override */}
@@ -461,6 +687,160 @@ export function DeckWorkspace({
                 deckStyle,
                 cardStyleOverride,
               );
+
+              if (composerKind === "cloze") {
+                const nextNum = nextAvailableClozeIndex(clozeDraft);
+                const applyClozeWrap = (useNext: boolean) => {
+                  const el = clozeTextareaRef.current;
+                  const idx = useNext
+                    ? nextNum
+                    : Math.max(1, clozeIndices[clozeIndices.length - 1] ?? 1);
+                  const start = el?.selectionStart ?? clozeDraft.length;
+                  const end = el?.selectionEnd ?? clozeDraft.length;
+                  const wrapped = wrapSelectionAsCloze({
+                    raw: clozeDraft,
+                    start,
+                    end,
+                    index: idx,
+                  });
+                  setClozeDraft(wrapped.text);
+                  requestAnimationFrame(() => {
+                    el?.focus();
+                    el?.setSelectionRange(
+                      wrapped.selectionStart,
+                      wrapped.selectionEnd,
+                    );
+                  });
+                };
+
+                const previewSides =
+                  clozeIndices.length > 0
+                    ? renderClozeSides({
+                        clozeText: clozeDraft,
+                        targetIndex: clozeIndices[0],
+                        extraNote: clozeExtraNote,
+                      })
+                    : null;
+
+                return (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className="text-[12px]"
+                        style={{ color: "var(--komra-text-secondary)" }}
+                      >
+                        Select any word/phrase and wrap it as a cloze deletion.
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => applyClozeWrap(true)}
+                          className="rounded-md bg-[var(--komra-accent-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--komra-accent)] hover:opacity-90"
+                        >
+                          {`+ Cloze {{c${nextNum}::...}}`}
+                        </button>
+                        {clozeIndices.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => applyClozeWrap(false)}
+                            className="rounded-md border border-[var(--komra-border)] px-2 py-1 text-[11.5px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                          >
+                            {`Same c${clozeIndices[clozeIndices.length - 1]}`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <textarea
+                      ref={clozeTextareaRef}
+                      value={clozeDraft}
+                      onChange={(e) => setClozeDraft(e.target.value)}
+                      rows={3}
+                      placeholder="Example: In photosynthesis, {{c1::chlorophyll}} absorbs light to split {{c2::water::H2O}}."
+                      style={{
+                        backgroundColor: "var(--komra-bg-primary)",
+                        borderColor: "var(--komra-border)",
+                      }}
+                      className="w-full rounded-xl border px-3 py-2.5 text-[13.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
+                    />
+
+                    <input
+                      value={clozeExtraNote}
+                      onChange={(e) => setClozeExtraNote(e.target.value)}
+                      placeholder="Optional extra note or hint shown on the answer side..."
+                      style={{
+                        backgroundColor: "var(--komra-bg-primary)",
+                        borderColor: "var(--komra-border)",
+                      }}
+                      className="w-full rounded-lg border px-3 py-1.5 text-[12.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
+                    />
+
+                    {previewSides && (
+                      <div
+                        style={{
+                          backgroundColor: "var(--komra-bg-secondary)",
+                          borderColor: "var(--komra-border)",
+                        }}
+                        className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2"
+                      >
+                        <div>
+                          <div
+                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                            style={{ color: "var(--komra-text-muted)" }}
+                          >
+                            Prompt Preview ({clozeIndices.length}{" "}
+                            {clozeIndices.length === 1 ? "card" : "cards"})
+                          </div>
+                          <FlashcardMarkdown
+                            content={previewSides.front}
+                            typography={{
+                              ...effectiveTypography,
+                              textAlign: "left",
+                            }}
+                            context="overview"
+                          />
+                        </div>
+                        <div>
+                          <div
+                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                            style={{ color: "var(--komra-text-muted)" }}
+                          >
+                            Answer Preview
+                          </div>
+                          <FlashcardMarkdown
+                            content={previewSides.back}
+                            typography={{
+                              ...effectiveTypography,
+                              textAlign: "left",
+                            }}
+                            context="overview"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              if (composerKind === "image-occlusion") {
+                return (
+                  <ImageOcclusionEditor
+                    imageDataUrl={occlusionImageUrl}
+                    imageName={occlusionImageName}
+                    boxes={occlusionBoxes}
+                    hideMode={occlusionHideMode}
+                    caption={occlusionCaption}
+                    onImageChange={(dataUrl, name) => {
+                      setOcclusionImageUrl(dataUrl);
+                      setOcclusionImageName(name);
+                    }}
+                    onBoxesChange={setOcclusionBoxes}
+                    onHideModeChange={setOcclusionHideMode}
+                    onCaptionChange={setOcclusionCaption}
+                  />
+                );
+              }
+
               return (
                 <div className="grid gap-3 md:grid-cols-2">
                   <FlashcardSideEditor
@@ -641,6 +1021,16 @@ export function DeckWorkspace({
                               }}
                               context="overview"
                             />
+                            {card.kind === "image-occlusion" &&
+                              card.occlusion && (
+                                <div className="mt-1.5">
+                                  <ImageOcclusionView
+                                    occlusion={card.occlusion}
+                                    side="front"
+                                    compact
+                                  />
+                                </div>
+                              )}
                             <FlashcardMediaView
                               images={card.frontImages}
                               drawing={card.frontDrawing}
@@ -665,6 +1055,16 @@ export function DeckWorkspace({
                               }}
                               context="overview"
                             />
+                            {card.kind === "image-occlusion" &&
+                              card.occlusion && (
+                                <div className="mt-1.5">
+                                  <ImageOcclusionView
+                                    occlusion={card.occlusion}
+                                    side="back"
+                                    compact
+                                  />
+                                </div>
+                              )}
                             <FlashcardMediaView
                               images={card.backImages}
                               drawing={card.backDrawing}

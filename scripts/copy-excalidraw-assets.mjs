@@ -79,3 +79,18 @@ if (fs.existsSync(sqlDistDir)) {
   }
   console.log(`[komra] Copied sql.js wasm assets to ${targetSqlDir}`);
 }
+
+const pdfWorkerSrc = path.join(
+  rootDir,
+  "node_modules",
+  "pdfjs-dist",
+  "build",
+  "pdf.worker.min.mjs",
+);
+const targetPdfDir = path.join(rootDir, "public", "pdfjs");
+
+if (fs.existsSync(pdfWorkerSrc)) {
+  fs.mkdirSync(targetPdfDir, { recursive: true });
+  fs.copyFileSync(pdfWorkerSrc, path.join(targetPdfDir, "pdf.worker.min.mjs"));
+  console.log(`[komra] Copied PDF.js worker to ${targetPdfDir}`);
+}

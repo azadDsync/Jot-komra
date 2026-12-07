@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { FileText, FolderPlus, Layers, PenTool } from "lucide-react";
+import { BookMarked, FileText, FolderPlus, Layers, PenTool } from "lucide-react";
 import type { WorkspaceItemType } from "@/lib/types";
 
 interface CreateItemPopoverProps {
@@ -42,6 +42,12 @@ const CHOICES: {
     description: "FSRS spaced-repetition study deck",
     icon: <Layers size={16} className="text-emerald-500" />,
   },
+  {
+    type: "pdf",
+    title: "Lecture PDF",
+    description: "Read, highlight & send passages to notes/cards",
+    icon: <BookMarked size={16} className="text-rose-500" />,
+  },
 ];
 
 export function CreateItemPopover({
@@ -55,7 +61,7 @@ export function CreateItemPopover({
   const pos = useMemo(() => {
     if (!anchorRect) return { top: 0, left: 0 };
     const width = 272;
-    const height = 270;
+    const height = 330;
     const margin = 10;
 
     let left = anchorRect.left;

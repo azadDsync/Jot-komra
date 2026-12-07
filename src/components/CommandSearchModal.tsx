@@ -30,6 +30,10 @@ function matchBadgeLabel(source: SearchMatchSource): string | null {
       return "In canvas";
     case "cards":
       return "In cards";
+    case "pdf":
+      return "In PDF";
+    case "tags":
+      return "Tag";
   }
 }
 

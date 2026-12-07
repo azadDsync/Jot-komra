@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  BookMarked,
   ChevronRight,
   Copy,
   CornerLeftUp,
@@ -29,7 +30,7 @@ interface SidebarTreeItemProps {
   childrenByParent: Map<string | null, WorkspaceItem[]>;
   expandedIds: Set<string>;
   activeItemId: string | null;
-  activeView: "item" | "all" | "review" | "trash";
+  activeView: "item" | "all" | "review" | "exam" | "trash";
   dueCountByDeck: Map<string, number>;
   draggingItemId: string | null;
   getDraggingItemId: () => string | null;
@@ -129,7 +130,7 @@ export function SidebarTreeItem({
   const menuPos = useMemo(() => {
     if (!contextMenuRect) return { top: 0, left: 0 };
     const width = 216;
-    const height = isFolder ? 395 : 262;
+    const height = isFolder ? 430 : 262;
     const margin = 10;
     let left = contextMenuRect.left;
     let top = contextMenuRect.bottom + 4;
@@ -465,20 +466,22 @@ export function SidebarTreeItem({
 
             {item.type !== "folder" && (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setContextMenuRect(null);
-                    onPrint(item);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
-                >
-                  <Printer
-                    size={14}
-                    className="text-[var(--komra-text-secondary)]"
-                  />
-                  Print / PDF
-                </button>
+                {item.type !== "pdf" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setContextMenuRect(null);
+                      onPrint(item);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+                  >
+                    <Printer
+                      size={14}
+                      className="text-[var(--komra-text-secondary)]"
+                    />
+                    Print / PDF
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
@@ -488,7 +491,9 @@ export function SidebarTreeItem({
                         ? "md"
                         : item.type === "canvas"
                           ? "excalidraw"
-                          : "csv";
+                          : item.type === "pdf"
+                            ? "pdf"
+                            : "csv";
                     void exportWorkspaceItem(item, fmt);
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
@@ -501,7 +506,9 @@ export function SidebarTreeItem({
                     ? "Export Markdown"
                     : item.type === "canvas"
                       ? "Export Excalidraw"
-                      : "Export CSV"}
+                      : item.type === "pdf"
+                        ? "Download PDF"
+                        : "Export CSV"}
                 </button>
               </>
             )}
@@ -578,6 +585,17 @@ export function SidebarTreeItem({
                 >
                   <Layers size={14} className="text-emerald-500" />
                   Flashcard Deck
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenuRect(null);
+                    onCreateDirectChild(item.id, "pdf");
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+                >
+                  <BookMarked size={14} className="text-rose-500" />
+                  Lecture PDF
                 </button>
                 {onUpdateStyle && (
                   <>

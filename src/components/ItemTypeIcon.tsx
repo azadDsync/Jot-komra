@@ -2,6 +2,7 @@ import React from "react";
 import {
   Atom,
   Bookmark,
+  BookMarked,
   BookOpen,
   Brain,
   Calculator,
@@ -113,6 +114,13 @@ export function ItemTypeIcon({
           className={`shrink-0 text-emerald-500 ${className}`}
         />
       );
+    case "pdf":
+      return (
+        <BookMarked
+          size={size}
+          className={`shrink-0 text-rose-500 ${className}`}
+        />
+      );
   }
 }
 
@@ -126,5 +134,7 @@ export function itemTypeLabel(type: WorkspaceItemType): string {
       return "Canvas Note";
     case "deck":
       return "Flashcard Deck";
+    case "pdf":
+      return "PDF Document";
   }
 }
