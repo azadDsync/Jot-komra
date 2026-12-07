@@ -5,16 +5,21 @@ import { createPortal } from "react-dom";
 import {
   Database,
   Download,
+  HardDrive,
   Info,
   Keyboard,
   Palette,
   RotateCcw,
+  ShieldCheck,
   Sliders,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
 import type { KomraBackupPayload, ThemeMode, Workspace } from "@/lib/types";
+import { downloadTextFile } from "@/lib/exporters";
 import {
+  deleteWorkspace,
   exportWorkspaceBackup,
   importWorkspaceBackup,
   renameWorkspace,
@@ -69,6 +74,15 @@ const NAV_ITEMS: {
   },
 ];
 
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) return `${mb.toFixed(1)} MB`;
+  return `${(mb / 1024).toFixed(2)} GB`;
+}
+
 function SettingsModalInner({
   workspace,
   stats,
@@ -80,6 +94,12 @@ function SettingsModalInner({
   const [wsNameDraft, setWsNameDraft] = useState(workspace?.name ?? "");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmDeleteWs, setConfirmDeleteWs] = useState(false);
+  const [storageEstimate, setStorageEstimate] = useState<{
+    usage: number;
+    quota: number;
+    persisted: boolean | null;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -90,17 +110,63 @@ function SettingsModalInner({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (activeTab !== "storage" || typeof navigator === "undefined" || !navigator.storage) {
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      navigator.storage.estimate(),
+      navigator.storage.persisted ? navigator.storage.persisted() : Promise.resolve(null),
+    ])
+      .then(([estimate, persisted]) => {
+        if (cancelled) return;
+        setStorageEstimate({
+          usage: estimate.usage ?? 0,
+          quota: estimate.quota ?? 0,
+          persisted,
+        });
+      })
+      .catch(() => {
+        // Ignore browsers blocking storage estimation
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
+
   const handleExport = async () => {
     const backup = await exportWorkspaceBackup();
     const json = JSON.stringify(backup, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `komra-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadTextFile(
+      json,
+      `komra-backup-${new Date().toISOString().slice(0, 10)}.json`,
+      "application/json;charset=utf-8",
+    );
     setStatusMessage("Backup exported as JSON.");
+  };
+
+  const handleRequestPersist = async () => {
+    if (!navigator.storage?.persist) return;
+    const granted = await navigator.storage.persist();
+    setStorageEstimate((prev) => (prev ? { ...prev, persisted: granted } : prev));
+    setStatusMessage(
+      granted
+        ? "Persistent storage granted by browser."
+        : "Browser declined persistent storage request.",
+    );
+  };
+
+  const handleDeleteWorkspace = async () => {
+    if (!workspace) return;
+    if (!confirmDeleteWs) {
+      setConfirmDeleteWs(true);
+      return;
+    }
+    const next = await deleteWorkspace(workspace.id);
+    setConfirmDeleteWs(false);
+    onWorkspaceRestored(next);
+    setStatusMessage("Workspace deleted.");
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -186,6 +252,7 @@ function SettingsModalInner({
                           setActiveTab(nav.id);
                           setStatusMessage(null);
                           setConfirmReset(false);
+                          setConfirmDeleteWs(false);
                           if (nav.id === "workspace") {
                             setWsNameDraft(workspace?.name ?? "");
                           }
@@ -392,6 +459,36 @@ function SettingsModalInner({
                   </button>
                 </div>
               </form>
+
+              {workspace && (
+                <div
+                  className="mt-8 border-t pt-6"
+                  style={{ borderColor: "var(--komra-border)" }}
+                >
+                  <h3 className="text-[13.5px] font-semibold text-rose-500">
+                    Danger Zone
+                  </h3>
+                  <p
+                    className="mt-1 text-[12px]"
+                    style={{ color: "var(--komra-text-muted)" }}
+                  >
+                    Permanently deletes &ldquo;{workspace.name}&rdquo; and all
+                    its notes, canvases, and flashcard decks. If this is your
+                    only workspace, a fresh empty workspace is created.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteWorkspace()}
+                    onBlur={() => setConfirmDeleteWs(false)}
+                    className="mt-3 flex items-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/5 px-3.5 py-2 text-[12.5px] font-semibold text-rose-500 transition-colors hover:bg-rose-500/15"
+                  >
+                    <Trash2 size={14} />
+                    {confirmDeleteWs
+                      ? "Click again to permanently delete workspace"
+                      : "Delete this workspace"}
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -453,6 +550,80 @@ function SettingsModalInner({
                   </div>
                 </div>
               </div>
+
+              {storageEstimate && (
+                <div
+                  style={{
+                    backgroundColor: "var(--komra-bg-secondary)",
+                    borderColor: "var(--komra-border)",
+                  }}
+                  className="mt-3 rounded-xl border p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="flex items-center gap-1.5 text-[12px] font-medium"
+                      style={{ color: "var(--komra-text-primary)" }}
+                    >
+                      <HardDrive size={14} className="text-[var(--komra-accent)]" />
+                      Browser Quota Usage
+                    </span>
+                    <span
+                      className="text-[12px]"
+                      style={{ color: "var(--komra-text-secondary)" }}
+                    >
+                      {formatBytes(storageEstimate.usage)}
+                      {storageEstimate.quota > 0
+                        ? ` / ${formatBytes(storageEstimate.quota)}`
+                        : ""}
+                    </span>
+                  </div>
+                  {storageEstimate.quota > 0 && (
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-[var(--komra-accent)]"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              1,
+                              (storageEstimate.usage / storageEstimate.quota) * 100,
+                            ),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                  <div className="mt-2.5 flex items-center justify-between gap-2 text-[11.5px]">
+                    <span
+                      className="flex items-center gap-1"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      <ShieldCheck
+                        size={13}
+                        className={
+                          storageEstimate.persisted
+                            ? "text-emerald-500"
+                            : "text-[var(--komra-text-muted)]"
+                        }
+                      />
+                      {storageEstimate.persisted === true
+                        ? "Persistent storage active"
+                        : storageEstimate.persisted === false
+                          ? "Best-effort storage (evictable under disk pressure)"
+                          : "Storage persistence check unavailable"}
+                    </span>
+                    {storageEstimate.persisted === false && (
+                      <button
+                        type="button"
+                        onClick={() => void handleRequestPersist()}
+                        className="font-medium text-[var(--komra-accent)] hover:underline"
+                      >
+                        Request persistent
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="mt-6 flex flex-col gap-2.5">
                 <button

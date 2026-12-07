@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { buildWorkspaceSearchIndex } from "@/lib/search";
 import type {
   TextEditorMode,
   WorkspaceItem,
@@ -79,6 +80,8 @@ export function KomraWorkspace() {
     [activeWorkspaceId],
   );
   const rawFlashcards = useLiveQuery(() => db.flashcards.toArray(), []);
+  const rawTextContents = useLiveQuery(() => db.textContents.toArray(), []);
+  const rawCanvasScenes = useLiveQuery(() => db.canvasScenes.toArray(), []);
 
   const workspaces = useMemo(() => rawWorkspaces ?? [], [rawWorkspaces]);
   const allWorkspaceItems = useMemo(() => rawItems ?? [], [rawItems]);
@@ -91,6 +94,16 @@ export function KomraWorkspace() {
     [allWorkspaceItems],
   );
   const allFlashcards = useMemo(() => rawFlashcards ?? [], [rawFlashcards]);
+  const searchIndex = useMemo(
+    () =>
+      buildWorkspaceSearchIndex({
+        items,
+        textContents: rawTextContents ?? [],
+        canvasScenes: rawCanvasScenes ?? [],
+        flashcards: allFlashcards,
+      }),
+    [items, rawTextContents, rawCanvasScenes, allFlashcards],
+  );
 
   useEffect(() => {
     let active = true;
@@ -422,6 +435,7 @@ export function KomraWorkspace() {
         workspaces={workspaces}
         activeWorkspace={activeWorkspace}
         items={items}
+        searchIndex={searchIndex}
         activeItemId={activeItemId}
         activeView={activeView}
         trashedCount={trashedItems.length}
@@ -642,6 +656,7 @@ export function KomraWorkspace() {
       <CommandSearchModal
         isOpen={searchOpen}
         items={items}
+        searchIndex={searchIndex}
         onClose={() => setSearchOpen(false)}
         onSelectItem={handleSelectItem}
         onCreateItem={(parentId, type) => void handleCreateItem(parentId, type)}

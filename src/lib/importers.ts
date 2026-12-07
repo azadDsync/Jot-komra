@@ -28,11 +28,11 @@ function stripFileExtension(name: string): string {
   return name.replace(/\.[^.]+$/, "").trim() || "Imported";
 }
 
-function stripNotionIdSuffix(name: string): string {
+export function stripNotionIdSuffix(name: string): string {
   return name.replace(/\s+[0-9a-f]{32}$/i, "").trim() || name;
 }
 
-function stripYamlFrontmatter(md: string): string {
+export function stripYamlFrontmatter(md: string): string {
   return md.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 }
 
@@ -67,7 +67,10 @@ function stripHtmlToText(raw: string): string {
     .trim();
 }
 
-function formatAnkiFields(rawFields: string): { front: string; back: string } | null {
+export function formatAnkiFields(
+  rawFields: string,
+  cardOrd = 0,
+): { front: string; back: string } | null {
   const fields = rawFields.split("\x1f").map((f) => stripHtmlToText(f));
   const first = fields[0]?.trim() ?? "";
   if (!first) return null;
@@ -75,17 +78,42 @@ function formatAnkiFields(rawFields: string): { front: string; back: string } | 
   // Handle Cloze deletions: {{c1::answer::hint}} or {{c1::answer}}
   const hasCloze = /\{\{c\d+::[\s\S]+?\}\}/i.test(first);
   if (hasCloze) {
+    const targetCloze = cardOrd + 1;
+    const targetRegex = new RegExp(
+      `\\{\\{c${targetCloze}::([\\s\\S]*?)(?:::([\\s\\S]*?))?\\}\\}`,
+      "i",
+    );
+    const matchesTarget = targetRegex.test(first);
+
     const front = first.replace(
-      /\{\{c\d+::([\s\S]*?)(?:::([\s\S]*?))?\}\}/gi,
-      (_m, _ans, hint) => (hint ? `[${hint}]` : "[...]"),
+      /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/gi,
+      (_m, numStr: string, ans: string, hint?: string) => {
+        if (!matchesTarget || Number(numStr) === targetCloze) {
+          return hint ? `[${hint}]` : "[...]";
+        }
+        return ans;
+      },
     );
     const revealed = first.replace(
       /\{\{c\d+::([\s\S]*?)(?:::[\s\S]*?)?\}\}/gi,
-      (_m, ans) => ans,
+      (_m, ans: string) => ans,
     );
     const extra = fields.slice(1).filter(Boolean).join("\n\n");
     const back = extra ? `${revealed}\n\n${extra}` : revealed;
     return { front, back };
+  }
+
+  // Handle Basic & Reversed second card template (ord === 1)
+  if (cardOrd === 1 && fields.length >= 2 && fields[1]?.trim()) {
+    const reversedFront = fields[1].trim();
+    const reversedBack = [first, ...fields.slice(2)]
+      .map((f) => f.trim())
+      .filter(Boolean)
+      .join("\n\n");
+    return {
+      front: reversedFront,
+      back: reversedBack || "(No back text)",
+    };
   }
 
   const rest = fields.slice(1).filter(Boolean).join("\n\n").trim();
@@ -145,7 +173,10 @@ function parseDelimitedRows(text: string, delimiter: string): string[][] {
   return rows;
 }
 
-function parseAnkiPlainText(rawText: string, fallbackDeckName: string): {
+export function parseAnkiPlainText(
+  rawText: string,
+  fallbackDeckName: string,
+): {
   deckName: string;
   cards: { front: string; back: string }[];
 } {
@@ -214,7 +245,7 @@ function normalizeBlocks(blocks: unknown[]): unknown[] {
   return [{ type: "paragraph", content: [] }];
 }
 
-function csvToMarkdownTable(csvText: string): string {
+export function csvToMarkdownTable(csvText: string): string {
   const rows = parseDelimitedRows(csvText.trim(), ",");
   if (rows.length === 0) return "";
   const header = rows[0].map((c) => c.replace(/\|/g, "\\|").trim());
@@ -265,49 +296,90 @@ export async function importAnkiFiles(
 
     if (ext === "apkg") {
       const zip = await JSZip.loadAsync(await file.arrayBuffer());
-      const dbEntry =
+      const compressedEntry = zip.file("collection.anki21b");
+      const legacyEntry =
         zip.file("collection.anki21") ?? zip.file("collection.anki2");
 
-      if (!dbEntry) {
+      if (!compressedEntry && !legacyEntry) {
         throw new Error(
-          `Could not find collection.anki21 or collection.anki2 inside "${file.name}".`,
+          `Could not find collection.anki21b, collection.anki21, or collection.anki2 inside "${file.name}".`,
         );
       }
 
       const initSqlJs = (await import("sql.js")).default;
-      const SQL = await initSqlJs({
-        locateFile: (wasmFile: string) => `/sql-wasm/${wasmFile}`,
-      });
+      const SQL =
+        typeof window === "undefined"
+          ? await initSqlJs()
+          : await initSqlJs({
+              locateFile: (wasmFile: string) => `/sql-wasm/${wasmFile}`,
+            });
 
-      const dbBytes = new Uint8Array(await dbEntry.async("arraybuffer"));
+      let dbBytes: Uint8Array;
+      if (compressedEntry) {
+        const { decompress } = await import("fzstd");
+        const rawCompressed = new Uint8Array(
+          await compressedEntry.async("arraybuffer"),
+        );
+        dbBytes = decompress(rawCompressed);
+      } else {
+        dbBytes = new Uint8Array(await legacyEntry!.async("arraybuffer"));
+      }
+
       const ankiDb = new SQL.Database(dbBytes);
 
       try {
         const deckNamesById = new Map<string, string>();
-        const colResult = ankiDb.exec("SELECT decks FROM col LIMIT 1");
-        if (colResult[0]?.values?.[0]?.[0]) {
-          const decksJson = JSON.parse(String(colResult[0].values[0][0])) as Record<
-            string,
-            { name?: string }
-          >;
-          for (const [id, info] of Object.entries(decksJson)) {
-            if (info?.name) deckNamesById.set(id, info.name);
+        // Anki 2.1.28+ (schema v18, used in collection.anki21b) stores decks in a `decks` table
+        try {
+          const decksTable = ankiDb.exec("SELECT id, name FROM decks");
+          for (const row of decksTable[0]?.values ?? []) {
+            const id = String(row[0] ?? "");
+            const name = String(row[1] ?? "").replace(/\x1f/g, " :: ").trim();
+            if (id && name) deckNamesById.set(id, name);
+          }
+        } catch {
+          // Legacy schema stores JSON in `col.decks`
+        }
+
+        if (deckNamesById.size === 0) {
+          try {
+            const colResult = ankiDb.exec("SELECT decks FROM col LIMIT 1");
+            if (colResult[0]?.values?.[0]?.[0]) {
+              const decksJson = JSON.parse(
+                String(colResult[0].values[0][0]),
+              ) as Record<string, { name?: string }>;
+              for (const [id, info] of Object.entries(decksJson)) {
+                if (info?.name) deckNamesById.set(id, info.name);
+              }
+            }
+          } catch {
+            // Fallback to filename when decks metadata isn't available
           }
         }
 
         const cardsByDeck = new Map<string, { front: string; back: string }[]>();
+        const seenCardKeys = new Set<string>();
         const query = ankiDb.exec(`
-          SELECT cards.did, notes.flds
-          FROM notes
-          INNER JOIN cards ON cards.nid = notes.id
-          GROUP BY notes.id, cards.did
+          SELECT cards.did, cards.ord, notes.id, notes.flds
+          FROM cards
+          INNER JOIN notes ON cards.nid = notes.id
+          ORDER BY cards.id
         `);
 
         const rows = query[0]?.values ?? [];
         for (const row of rows) {
           const did = String(row[0] ?? "1");
-          const rawFlds = String(row[1] ?? "");
-          const parsed = formatAnkiFields(rawFlds);
+          const ord = Number(row[1] ?? 0);
+          const noteId = String(row[2] ?? "");
+          const rawFlds = String(row[3] ?? "");
+          if (rawFlds.includes("Please update to the latest Anki version")) {
+            continue;
+          }
+          const dedupeKey = `${noteId}:${ord}:${did}`;
+          if (seenCardKeys.has(dedupeKey)) continue;
+          seenCardKeys.add(dedupeKey);
+
+          const parsed = formatAnkiFields(rawFlds, ord);
           if (!parsed) continue;
           const rawDeckName = deckNamesById.get(did) || baseName;
           const deckTitle =

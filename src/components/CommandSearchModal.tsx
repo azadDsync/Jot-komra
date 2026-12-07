@@ -4,18 +4,38 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, FolderPlus, Layers, PenTool, Search } from "lucide-react";
 import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
+import {
+  searchWorkspaceItems,
+  type SearchMatchSource,
+  type WorkspaceSearchIndex,
+} from "@/lib/search";
 import { ItemTypeIcon, itemTypeLabel } from "./ItemTypeIcon";
 
 interface CommandSearchModalProps {
   isOpen: boolean;
   items: WorkspaceItem[];
+  searchIndex?: WorkspaceSearchIndex;
   onClose: () => void;
   onSelectItem: (id: string) => void;
   onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
 }
 
+function matchBadgeLabel(source: SearchMatchSource): string | null {
+  switch (source) {
+    case "title":
+      return null;
+    case "note":
+      return "In note";
+    case "canvas":
+      return "In canvas";
+    case "cards":
+      return "In cards";
+  }
+}
+
 function CommandSearchInner({
   items,
+  searchIndex,
   onClose,
   onSelectItem,
   onCreateItem,
@@ -23,14 +43,16 @@ function CommandSearchInner({
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const sorted = [...items].sort((a, b) => b.updatedAt - a.updatedAt);
-    if (!q) return sorted.slice(0, 12);
-    return sorted
-      .filter((item) => item.title.toLowerCase().includes(q))
-      .slice(0, 15);
-  }, [items, query]);
+  const matches = useMemo(
+    () =>
+      searchWorkspaceItems({
+        items,
+        query,
+        searchIndex,
+        limit: query.trim() ? 18 : 12,
+      }),
+    [items, query, searchIndex],
+  );
 
   const safeActiveIndex =
     matches.length > 0 ? Math.min(activeIndex, matches.length - 1) : 0;
@@ -52,7 +74,7 @@ function CommandSearchInner({
         );
       } else if (e.key === "Enter" && matches[safeActiveIndex]) {
         e.preventDefault();
-        onSelectItem(matches[safeActiveIndex].id);
+        onSelectItem(matches[safeActiveIndex].item.id);
         onClose();
       }
     };
@@ -89,7 +111,7 @@ function CommandSearchInner({
               setQuery(e.target.value);
               setActiveIndex(0);
             }}
-            placeholder="Search notes, canvases, and flashcard decks..."
+            placeholder="Search titles, note content, canvases, and flashcards..."
             className="w-full bg-transparent text-[14px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none"
           />
           <kbd
@@ -110,8 +132,10 @@ function CommandSearchInner({
               No items matching &ldquo;{query}&rdquo;
             </div>
           ) : (
-            matches.map((item, idx) => {
+            matches.map((match, idx) => {
+              const { item, matchSource, snippet } = match;
               const selected = idx === safeActiveIndex;
+              const badge = matchBadgeLabel(matchSource);
               return (
                 <button
                   key={item.id}
@@ -128,20 +152,37 @@ function CommandSearchInner({
                   }}
                   className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left"
                 >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <ItemTypeIcon type={item.type} size={15} />
-                    <span
-                      className="truncate text-[13.5px] font-medium"
-                      style={{ color: "var(--komra-text-primary)" }}
-                    >
-                      {item.title}
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <ItemTypeIcon type={item.type} size={15} />
+                      <span
+                        className="truncate text-[13.5px] font-medium"
+                        style={{ color: "var(--komra-text-primary)" }}
+                      >
+                        {item.title}
+                      </span>
                     </span>
+                    {snippet && (
+                      <span
+                        className="mt-0.5 block truncate pl-6 text-[11.5px]"
+                        style={{ color: "var(--komra-text-secondary)" }}
+                      >
+                        {snippet}
+                      </span>
+                    )}
                   </span>
-                  <span
-                    className="shrink-0 text-[11px]"
-                    style={{ color: "var(--komra-text-muted)" }}
-                  >
-                    {itemTypeLabel(item.type)}
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {badge && (
+                      <span className="rounded bg-[var(--komra-accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--komra-accent)]">
+                        {badge}
+                      </span>
+                    )}
+                    <span
+                      className="text-[11px]"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      {itemTypeLabel(item.type)}
+                    </span>
                   </span>
                 </button>
               );

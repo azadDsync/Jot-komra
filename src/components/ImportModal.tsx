@@ -63,7 +63,7 @@ const IMPORT_OPTIONS: ImportOption[] = [
     label: "Anki Flashcards (.apkg, .txt, .csv)",
     accept: ".apkg,.txt,.tsv,.csv",
     multiple: true,
-    hint: "Imports native Anki .apkg decks (SQLite) or plain-text/CSV Front-Back decks directly into FSRS Flashcard Decks.",
+    hint: "Imports native Anki .apkg decks (including modern Anki 2.1+ & multi-cloze) or plain-text/CSV Front-Back decks directly into FSRS Flashcard Decks.",
     icon: <Layers size={16} className="text-emerald-500" />,
   },
   {

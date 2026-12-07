@@ -591,6 +591,64 @@ export async function renameWorkspace(id: string, name: string): Promise<void> {
   await db.workspaces.update(id, { name: trimmed, updatedAt: Date.now() });
 }
 
+export async function deleteWorkspace(
+  workspaceId: string,
+): Promise<{ workspaceId: string; activeItemId: string | null }> {
+  const wsItems = await db.items
+    .where("workspaceId")
+    .equals(workspaceId)
+    .toArray();
+  const itemIds = wsItems.map((i) => i.id);
+
+  await db.transaction(
+    "rw",
+    [db.workspaces, db.items, db.textContents, db.canvasScenes, db.flashcards],
+    async () => {
+      await db.workspaces.delete(workspaceId);
+      if (itemIds.length > 0) {
+        await db.items.bulkDelete(itemIds);
+        await db.textContents.bulkDelete(itemIds);
+        await db.canvasScenes.bulkDelete(itemIds);
+        await db.flashcards.where("deckId").anyOf(itemIds).delete();
+      }
+    },
+  );
+
+  let remaining = await db.workspaces.toArray();
+  if (remaining.length === 0) {
+    const now = Date.now();
+    const fresh: Workspace = {
+      id: makeId(),
+      name: "Personal Workspace",
+      color: WORKSPACE_COLORS[0],
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.workspaces.add(fresh);
+    remaining = [fresh];
+  }
+
+  const nextWs = remaining[0];
+  const nextItems = await db.items
+    .where("workspaceId")
+    .equals(nextWs.id)
+    .filter((i) => !i.trashedAt)
+    .toArray();
+  const firstOpenable =
+    nextItems.find((i) => i.type !== "folder") ?? nextItems[0] ?? null;
+
+  await db.preferences.put({ key: "activeWorkspaceId", value: nextWs.id });
+  await db.preferences.put({
+    key: "activeItemId",
+    value: firstOpenable?.id ?? null,
+  });
+
+  return {
+    workspaceId: nextWs.id,
+    activeItemId: firstOpenable?.id ?? null,
+  };
+}
+
 export async function createWorkspaceItem(params: {
   workspaceId: string;
   parentId: string | null;

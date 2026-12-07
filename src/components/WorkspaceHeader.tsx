@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
   Columns2,
+  Download,
   FileText,
   Moon,
   PanelLeftOpen,
@@ -20,6 +21,10 @@ import type {
   WorkspaceItem,
   WorkspaceItemType,
 } from "@/lib/types";
+import {
+  exportWorkspaceItem,
+  type ItemExportFormat,
+} from "@/lib/exporters";
 import { ItemTypeIcon } from "./ItemTypeIcon";
 import { useTheme } from "./ThemeProvider";
 import { CreateItemPopover } from "./CreateItemPopover";
@@ -71,6 +76,59 @@ export function WorkspaceHeader({
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
   const [createAnchor, setCreateAnchor] = useState<DOMRect | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportOpen(false);
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [exportOpen]);
+
+  const exportOptions = useMemo<{ format: ItemExportFormat; label: string }[]>(() => {
+    if (!activeItem || activeItem.type === "folder") return [];
+    if (activeItem.type === "text") {
+      return [
+        { format: "md", label: "Markdown (.md)" },
+        { format: "html", label: "HTML (.html)" },
+        { format: "excalidraw", label: "Paired Canvas (.excalidraw)" },
+        { format: "svg", label: "Paired Canvas (.svg)" },
+        { format: "png", label: "Paired Canvas (.png)" },
+      ];
+    }
+    if (activeItem.type === "canvas") {
+      return [
+        { format: "excalidraw", label: "Excalidraw (.excalidraw)" },
+        { format: "svg", label: "SVG Image (.svg)" },
+        { format: "png", label: "PNG Image (.png)" },
+      ];
+    }
+    return [{ format: "csv", label: "Flashcards CSV (.csv)" }];
+  }, [activeItem]);
+
+  const handleExportFormat = async (format: ItemExportFormat) => {
+    if (!activeItem || isExporting) return;
+    setIsExporting(true);
+    try {
+      await exportWorkspaceItem(activeItem, format);
+    } finally {
+      setIsExporting(false);
+      setExportOpen(false);
+    }
+  };
 
   const breadcrumbs = useMemo(() => {
     if (!activeItem) return [];
@@ -286,6 +344,51 @@ export function WorkspaceHeader({
               fill={activeItem.isFavorite ? "currentColor" : "none"}
             />
           </button>
+        )}
+
+        {activeView === "item" && activeItem && exportOptions.length > 0 && (
+          <div ref={exportMenuRef} className="relative">
+            <button
+              type="button"
+              title="Export current item"
+              aria-label="Export current item"
+              aria-expanded={exportOpen}
+              onClick={() => setExportOpen((v) => !v)}
+              className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+            >
+              <Download size={14} />
+              <span className="hidden md:inline">Export</span>
+            </button>
+            {exportOpen && (
+              <div
+                style={{
+                  backgroundColor: "var(--komra-bg-elevated)",
+                  borderColor: "var(--komra-border-strong)",
+                  boxShadow: "var(--komra-shadow-popover)",
+                }}
+                className="absolute top-9 right-0 z-50 w-52 rounded-xl border p-1.5 text-[12.5px]"
+              >
+                <div
+                  className="px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase"
+                  style={{ color: "var(--komra-text-muted)" }}
+                >
+                  Export {activeItem.type === "deck" ? "Deck" : activeItem.type === "canvas" ? "Canvas" : "Note"}
+                </div>
+                {exportOptions.map((opt) => (
+                  <button
+                    key={opt.format}
+                    type="button"
+                    disabled={isExporting}
+                    onClick={() => void handleExportFormat(opt.format)}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/[0.07]"
+                  >
+                    <Download size={13} className="text-[var(--komra-accent)]" />
+                    <span>{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         <button

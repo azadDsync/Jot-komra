@@ -6,6 +6,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  Download,
   Edit3,
   Layers,
   Play,
@@ -16,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { exportDeckAsCsv } from "@/lib/exporters";
 import {
   formatStoredInterval,
   getCardStageLabel,
@@ -102,7 +104,10 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
 
   const [mode, setMode] = useState<"overview" | "study">("overview");
   const [sessionQueue, setSessionQueue] = useState<Flashcard[]>([]);
+  const [sessionInitialTotal, setSessionInitialTotal] = useState(0);
   const [sessionIndex, setSessionIndex] = useState(0);
+  const [completedUniqueIds, setCompletedUniqueIds] = useState<string[]>([]);
+  const [requeuedIds, setRequeuedIds] = useState<string[]>([]);
   const [isFlipped, setIsFlipped] = useState(false);
   const [sessionCounts, setSessionCounts] = useState<
     Record<RatingChoice, number>
@@ -152,7 +157,10 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
 
       if (source.length === 0) return;
       setSessionQueue(source);
+      setSessionInitialTotal(source.length);
       setSessionIndex(0);
+      setCompletedUniqueIds([]);
+      setRequeuedIds([]);
       setIsFlipped(false);
       setSessionCounts({ again: 0, hard: 0, good: 0, easy: 0 });
       setAgainIds([]);
@@ -174,7 +182,7 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
   const handleRateCard = useCallback(
     async (rating: RatingChoice) => {
       if (!currentStudyCard) return;
-      await reviewFlashcard(currentStudyCard.id, rating);
+      const updated = await reviewFlashcard(currentStudyCard.id, rating);
       setNowMs(Date.now());
       setSessionCounts((prev) => ({
         ...prev,
@@ -186,11 +194,30 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
             ? prev
             : [...prev, currentStudyCard.id],
         );
+        setRequeuedIds((prev) =>
+          prev.includes(currentStudyCard.id)
+            ? prev
+            : [...prev, currentStudyCard.id],
+        );
+        if (updated) {
+          setSessionQueue((prev) => {
+            const insertAt = Math.min(prev.length, sessionIndex + 4);
+            const next = [...prev];
+            next.splice(insertAt, 0, updated);
+            return next;
+          });
+        }
+      } else {
+        setCompletedUniqueIds((prev) =>
+          prev.includes(currentStudyCard.id)
+            ? prev
+            : [...prev, currentStudyCard.id],
+        );
       }
       setIsFlipped(false);
       setSessionIndex((idx) => idx + 1);
     },
-    [currentStudyCard],
+    [currentStudyCard, sessionIndex],
   );
 
   useEffect(() => {
@@ -277,8 +304,13 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
 
   if (mode === "study") {
     const total = sessionQueue.length;
-    const completed = Math.min(sessionIndex, total);
-    const progressPct = total > 0 ? Math.round((completed / total) * 100) : 100;
+    const uniqueTotal = sessionInitialTotal || total;
+    const progressPct =
+      uniqueTotal > 0
+        ? Math.min(100, Math.round((completedUniqueIds.length / uniqueTotal) * 100))
+        : 100;
+    const isCurrentRequeued =
+      currentStudyCard !== null && requeuedIds.includes(currentStudyCard.id);
 
     return (
       <div className="komra-scroll flex h-full w-full flex-col overflow-y-auto px-4 py-6 sm:px-8">
@@ -309,7 +341,7 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
               >
                 {currentStudyCard
                   ? `Card ${sessionIndex + 1} of ${total}`
-                  : `Completed ${total} cards`}
+                  : `Completed ${uniqueTotal} cards`}
               </div>
             </div>
 
@@ -347,15 +379,22 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                 }`}
               >
                 <div className="flex items-center justify-between text-[11px]">
-                  <span
-                    className="rounded-full px-2.5 py-0.5 font-medium"
-                    style={{
-                      backgroundColor: "var(--komra-bg-secondary)",
-                      color: "var(--komra-text-secondary)",
-                    }}
-                  >
-                    {isFlipped ? "Answer" : "Prompt"}
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 font-medium"
+                      style={{
+                        backgroundColor: "var(--komra-bg-secondary)",
+                        color: "var(--komra-text-secondary)",
+                      }}
+                    >
+                      {isFlipped ? "Answer" : "Prompt"}
+                    </span>
+                    {isCurrentRequeued && (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-600 dark:text-amber-400">
+                        Re-queued
+                      </span>
+                    )}
+                  </div>
                   <span style={{ color: "var(--komra-text-muted)" }}>
                     Reps: {currentStudyCard.repetitions} · Ease:{" "}
                     {currentStudyCard.easeFactor.toFixed(2)}
@@ -464,7 +503,8 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                 className="mt-1 text-[13.5px]"
                 style={{ color: "var(--komra-text-secondary)" }}
               >
-                You reviewed {total} {total === 1 ? "card" : "cards"} in{" "}
+                You completed {uniqueTotal}{" "}
+                {uniqueTotal === 1 ? "card" : "cards"} in{" "}
                 <strong>{deckItem.title}</strong>.
               </p>
 
@@ -514,7 +554,10 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                         .toArray();
                       if (missed.length === 0) return;
                       setSessionQueue(missed);
+                      setSessionInitialTotal(missed.length);
                       setSessionIndex(0);
+                      setCompletedUniqueIds([]);
+                      setRequeuedIds([]);
                       setIsFlipped(false);
                       setAgainIds([]);
                     }}
@@ -607,6 +650,17 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
               <Plus size={14} />
               Add Card
             </button>
+
+            {cards.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void exportDeckAsCsv(deckItem)}
+                className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+              >
+                <Download size={14} />
+                Export CSV
+              </button>
+            )}
           </div>
         </div>
 

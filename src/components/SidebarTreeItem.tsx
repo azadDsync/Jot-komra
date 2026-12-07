@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   CornerLeftUp,
+  Download,
   Edit3,
   FileText,
   FolderPlus,
@@ -17,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
+import { exportWorkspaceItem } from "@/lib/exporters";
 import { ItemTypeIcon } from "./ItemTypeIcon";
 
 interface SidebarTreeItemProps {
@@ -118,7 +120,7 @@ export function SidebarTreeItem({
   const menuPos = useMemo(() => {
     if (!contextMenuRect) return { top: 0, left: 0 };
     const width = 216;
-    const height = isFolder ? 290 : 196;
+    const height = isFolder ? 290 : 228;
     const margin = 10;
     let left = contextMenuRect.left;
     let top = contextMenuRect.bottom + 4;
@@ -445,6 +447,33 @@ export function SidebarTreeItem({
               <Copy size={14} className="text-[var(--komra-text-secondary)]" />
               Duplicate
             </button>
+
+            {item.type !== "folder" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setContextMenuRect(null);
+                  const fmt =
+                    item.type === "text"
+                      ? "md"
+                      : item.type === "canvas"
+                        ? "excalidraw"
+                        : "csv";
+                  void exportWorkspaceItem(item, fmt);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+              >
+                <Download
+                  size={14}
+                  className="text-[var(--komra-text-secondary)]"
+                />
+                {item.type === "text"
+                  ? "Export Markdown"
+                  : item.type === "canvas"
+                    ? "Export Excalidraw"
+                    : "Export CSV"}
+              </button>
+            )}
 
             {item.parentId !== null && (
               <button

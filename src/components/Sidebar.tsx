@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Check,
   ChevronDown,
@@ -23,15 +23,37 @@ import type {
   WorkspaceItem,
   WorkspaceItemType,
 } from "@/lib/types";
+import {
+  searchWorkspaceItems,
+  type WorkspaceSearchIndex,
+} from "@/lib/search";
 import { KomraLogo } from "./KomraLogo";
 import { ItemTypeIcon } from "./ItemTypeIcon";
 import { CreateItemPopover } from "./CreateItemPopover";
 import { SidebarTreeItem } from "./SidebarTreeItem";
 
+function subscribeOnlineStatus(callback: () => void): () => void {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+function getOnlineSnapshot(): boolean {
+  return typeof navigator !== "undefined" ? navigator.onLine : true;
+}
+
+function getServerOnlineSnapshot(): boolean {
+  return true;
+}
+
 interface SidebarProps {
   workspaces: Workspace[];
   activeWorkspace: Workspace | null;
   items: WorkspaceItem[];
+  searchIndex?: WorkspaceSearchIndex;
   activeItemId: string | null;
   activeView: "item" | "all" | "trash";
   trashedCount: number;
@@ -65,6 +87,7 @@ export function Sidebar({
   workspaces,
   activeWorkspace,
   items,
+  searchIndex,
   activeItemId,
   activeView,
   trashedCount,
@@ -184,11 +207,21 @@ export function Sidebar({
     [items],
   );
 
-  const filteredItems = useMemo(() => {
-    const q = filterQuery.trim().toLowerCase();
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot,
+  );
+
+  const filteredMatches = useMemo(() => {
+    const q = filterQuery.trim();
     if (!q) return null;
-    return items.filter((item) => item.title.toLowerCase().includes(q));
-  }, [items, filterQuery]);
+    return searchWorkspaceItems({
+      items,
+      query: q,
+      searchIndex,
+    });
+  }, [items, filterQuery, searchIndex]);
 
   const firstDueDeckId = useMemo(() => {
     for (const item of items) {
@@ -462,15 +495,15 @@ export function Sidebar({
 
       {/* Scrollable Sections: Filtered View OR Favorites + Organize Tree */}
       <div className="komra-scroll flex-1 overflow-y-auto px-2 pb-4">
-        {filteredItems !== null ? (
+        {filteredMatches !== null ? (
           <div className="pt-1">
             <div
               className="px-2 pb-1.5 text-[11px] font-semibold tracking-wide uppercase"
               style={{ color: "var(--komra-text-muted)" }}
             >
-              Matches ({filteredItems.length})
+              Matches ({filteredMatches.length})
             </div>
-            {filteredItems.length === 0 ? (
+            {filteredMatches.length === 0 ? (
               <div
                 className="rounded-lg px-2.5 py-4 text-center text-[12px]"
                 style={{ color: "var(--komra-text-muted)" }}
@@ -479,7 +512,7 @@ export function Sidebar({
               </div>
             ) : (
               <div className="flex flex-col gap-0.5">
-                {filteredItems.map((item) => {
+                {filteredMatches.map(({ item, snippet }) => {
                   const selected =
                     activeView === "item" && activeItemId === item.id;
                   return (
@@ -492,21 +525,31 @@ export function Sidebar({
                           ? "var(--komra-bg-active)"
                           : undefined,
                       }}
-                      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                      className="flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
                     >
-                      <ItemTypeIcon type={item.type} size={14} />
-                      <span
-                        className="min-w-0 flex-1 truncate"
-                        style={{ color: "var(--komra-text-primary)" }}
-                      >
-                        {item.title}
+                      <span className="flex w-full items-center gap-2 text-[13px]">
+                        <ItemTypeIcon type={item.type} size={14} />
+                        <span
+                          className="min-w-0 flex-1 truncate"
+                          style={{ color: "var(--komra-text-primary)" }}
+                        >
+                          {item.title}
+                        </span>
+                        {item.isFavorite && (
+                          <Star
+                            size={11}
+                            className="shrink-0 text-amber-500"
+                            fill="currentColor"
+                          />
+                        )}
                       </span>
-                      {item.isFavorite && (
-                        <Star
-                          size={11}
-                          className="shrink-0 text-amber-500"
-                          fill="currentColor"
-                        />
+                      {snippet && (
+                        <span
+                          className="mt-0.5 truncate pl-5.5 text-[11px]"
+                          style={{ color: "var(--komra-text-muted)" }}
+                        >
+                          {snippet}
+                        </span>
                       )}
                     </button>
                   );
@@ -823,8 +866,12 @@ export function Sidebar({
         }}
       >
         <span className="flex items-center gap-1.5">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-          Offline-first · IndexedDB
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              isOnline ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          {isOnline ? "Offline-first · IndexedDB" : "Offline mode · Local"}
         </span>
         <span className="font-mono text-[10px]">Komra</span>
       </div>
