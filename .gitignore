@@ -17,6 +17,10 @@
 /.next/
 /out/
 
+# generated third-party static assets copied from node_modules
+/public/excalidraw-assets/
+/public/sql-wasm/
+
 # production
 /build
 

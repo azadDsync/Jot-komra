@@ -1,0 +1,719 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLiveQuery } from "dexie-react-hooks";
+import {
+  FileText,
+  FolderPlus,
+  Layers,
+  PenTool,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
+import { db } from "@/lib/db";
+import type {
+  TextEditorMode,
+  WorkspaceItem,
+  WorkspaceItemType,
+} from "@/lib/types";
+import {
+  createWorkspace,
+  createWorkspaceItem,
+  deleteWorkspaceItemRecursive,
+  duplicateWorkspaceItem,
+  emptyWorkspaceTrash,
+  ensureSeededWorkspace,
+  moveItemToTrash,
+  moveWorkspaceItem,
+  renameWorkspaceItem,
+  restoreItemFromTrash,
+  savePreference,
+  toggleFavoriteItem,
+  updateTextEditorMode,
+} from "@/lib/workspace-actions";
+import { Sidebar } from "./Sidebar";
+import { WorkspaceHeader } from "./WorkspaceHeader";
+import { TextNoteWorkspace } from "./editors/TextNoteWorkspace";
+import { CanvasWorkspace } from "./editors/CanvasWorkspace";
+import { DeckWorkspace } from "./flashcards/DeckWorkspace";
+import { AllItemsView } from "./AllItemsView";
+import { TrashView } from "./TrashView";
+import { SettingsModal } from "./SettingsModal";
+import { CommandSearchModal } from "./CommandSearchModal";
+import { ImportModal } from "./ImportModal";
+import { TemplatesModal } from "./TemplatesModal";
+import { KomraLoadingScreen, KomraLogo } from "./KomraLogo";
+
+export function KomraWorkspace() {
+  const [booted, setBooted] = useState(false);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeView, setActiveView] = useState<"item" | "all" | "trash">(
+    "item",
+  );
+
+  const [sidebarWidth, setSidebarWidth] = useState<number>(264);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
+  const [isSaving, setIsSaving] = useState<boolean>(false);
+  const [nowMs, setNowMs] = useState<number>(0);
+
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [importOpen, setImportOpen] = useState<boolean>(false);
+  const [templatesOpen, setTemplatesOpen] = useState<boolean>(false);
+
+  const [trashToast, setTrashToast] = useState<{
+    id: string;
+    title: string;
+    count: number;
+  } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const rawWorkspaces = useLiveQuery(() => db.workspaces.toArray(), []);
+  const rawItems = useLiveQuery(
+    () =>
+      activeWorkspaceId
+        ? db.items.where("workspaceId").equals(activeWorkspaceId).toArray()
+        : Promise.resolve([] as WorkspaceItem[]),
+    [activeWorkspaceId],
+  );
+  const rawFlashcards = useLiveQuery(() => db.flashcards.toArray(), []);
+
+  const workspaces = useMemo(() => rawWorkspaces ?? [], [rawWorkspaces]);
+  const allWorkspaceItems = useMemo(() => rawItems ?? [], [rawItems]);
+  const items = useMemo(
+    () => allWorkspaceItems.filter((item) => !item.trashedAt),
+    [allWorkspaceItems],
+  );
+  const trashedItems = useMemo(
+    () => allWorkspaceItems.filter((item) => Boolean(item.trashedAt)),
+    [allWorkspaceItems],
+  );
+  const allFlashcards = useMemo(() => rawFlashcards ?? [], [rawFlashcards]);
+
+  useEffect(() => {
+    let active = true;
+
+    const init = async () => {
+      const seeded = await ensureSeededWorkspace();
+      if (!active) return;
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const urlItemId = urlParams.get("id");
+      let targetWorkspaceId = seeded.workspaceId;
+      let targetItemId = seeded.activeItemId;
+
+      if (urlItemId) {
+        const urlItem = await db.items.get(urlItemId);
+        if (urlItem && !urlItem.trashedAt) {
+          targetWorkspaceId = urlItem.workspaceId;
+          targetItemId = urlItem.id;
+        }
+      }
+
+      const wsItems = await db.items
+        .where("workspaceId")
+        .equals(targetWorkspaceId)
+        .filter((i) => !i.trashedAt)
+        .toArray();
+      const parentSet = new Set<string>();
+      for (const item of wsItems) {
+        if (item.parentId) parentSet.add(item.parentId);
+      }
+
+      setExpandedIds(parentSet);
+      setActiveWorkspaceId(targetWorkspaceId);
+      setActiveItemId(targetItemId);
+      setActiveView(targetItemId ? "item" : "all");
+      setNowMs(Date.now());
+      if (window.innerWidth < 768) {
+        setSidebarCollapsed(true);
+      }
+      setBooted(true);
+    };
+
+    void init();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!booted || typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (activeView === "item" && activeItemId) {
+      url.searchParams.set("id", activeItemId);
+    } else {
+      url.searchParams.delete("id");
+    }
+    window.history.replaceState({}, "", url.toString());
+  }, [booted, activeView, activeItemId]);
+
+  const activeWorkspace = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
+    [workspaces, activeWorkspaceId],
+  );
+
+  const activeItem = useMemo(
+    () => items.find((i) => i.id === activeItemId) ?? null,
+    [items, activeItemId],
+  );
+
+  const dueCountByDeck = useMemo(() => {
+    const activeItemIdSet = new Set(items.map((i) => i.id));
+    const effectiveNow = allFlashcards.reduce(
+      (max, card) => Math.max(max, card.createdAt),
+      nowMs,
+    );
+    const map = new Map<string, number>();
+    for (const card of allFlashcards) {
+      if (activeItemIdSet.has(card.deckId) && card.nextReviewDate <= effectiveNow) {
+        map.set(card.deckId, (map.get(card.deckId) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [items, allFlashcards, nowMs]);
+
+  const totalDueCount = useMemo(() => {
+    let total = 0;
+    for (const count of dueCountByDeck.values()) {
+      total += count;
+    }
+    return total;
+  }, [dueCountByDeck]);
+
+  const closeSidebarOnMobile = useCallback(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768) {
+      setSidebarCollapsed(true);
+    }
+  }, []);
+
+  const handleSelectItem = useCallback(
+    (id: string) => {
+      const target = items.find((i) => i.id === id);
+      if (target?.type === "folder") {
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(id);
+          return next;
+        });
+      }
+      setActiveItemId(id);
+      setActiveView("item");
+      setIsSaving(false);
+      setNowMs(Date.now());
+      void savePreference("activeItemId", id);
+      if (target?.type !== "folder") {
+        closeSidebarOnMobile();
+      }
+    },
+    [items, closeSidebarOnMobile],
+  );
+
+  const handleSelectWorkspace = useCallback(async (wsId: string) => {
+    setActiveWorkspaceId(wsId);
+    await savePreference("activeWorkspaceId", wsId);
+    const wsItems = await db.items
+      .where("workspaceId")
+      .equals(wsId)
+      .filter((i) => !i.trashedAt)
+      .toArray();
+    const parentSet = new Set<string>();
+    for (const item of wsItems) {
+      if (item.parentId) parentSet.add(item.parentId);
+    }
+    setExpandedIds(parentSet);
+    const first = wsItems.find((i) => i.type !== "folder") ?? wsItems[0] ?? null;
+    setActiveItemId(first?.id ?? null);
+    setActiveView(first ? "item" : "all");
+    await savePreference("activeItemId", first?.id ?? null);
+  }, []);
+
+  const handleCreateWorkspace = useCallback(async (name: string) => {
+    const ws = await createWorkspace(name);
+    setActiveWorkspaceId(ws.id);
+    setActiveItemId(null);
+    setActiveView("all");
+  }, []);
+
+  const handleCreateItem = useCallback(
+    async (parentId: string | null, type: WorkspaceItemType) => {
+      if (!activeWorkspaceId) return;
+      const created = await createWorkspaceItem({
+        workspaceId: activeWorkspaceId,
+        parentId,
+        type,
+      });
+      if (parentId) {
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(parentId);
+          return next;
+        });
+      }
+      if (type === "folder") {
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(created.id);
+          return next;
+        });
+      }
+      setActiveItemId(created.id);
+      setActiveView("item");
+      void savePreference("activeItemId", created.id);
+      if (type !== "folder") {
+        closeSidebarOnMobile();
+      }
+    },
+    [activeWorkspaceId, closeSidebarOnMobile],
+  );
+
+  const handleMoveItem = useCallback(
+    async (itemId: string, targetParentId: string | null) => {
+      const moved = await moveWorkspaceItem(itemId, targetParentId);
+      if (moved && targetParentId) {
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(targetParentId);
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
+  const handleExpandFolder = useCallback((id: string) => {
+    setExpandedIds((prev) => {
+      if (prev.has(id)) return prev;
+      const next = new Set(prev);
+      next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleToggleExpand = useCallback((id: string) => {
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const handleRenameItem = useCallback(async (id: string, title: string) => {
+    await renameWorkspaceItem(id, title);
+  }, []);
+
+  const handleToggleFavorite = useCallback(async (id: string) => {
+    await toggleFavoriteItem(id);
+  }, []);
+
+  const handleChangeEditorMode = useCallback(
+    async (id: string, mode: TextEditorMode) => {
+      await updateTextEditorMode(id, mode);
+    },
+    [],
+  );
+
+  const handleDuplicateItem = useCallback(async (id: string) => {
+    const dup = await duplicateWorkspaceItem(id);
+    if (dup) {
+      setActiveItemId(dup.id);
+      setActiveView("item");
+      void savePreference("activeItemId", dup.id);
+    }
+  }, []);
+
+  const handleMoveToTrash = useCallback(
+    async (id: string) => {
+      const target = items.find((i) => i.id === id);
+      const trashedIds = await moveItemToTrash(id);
+      if (trashedIds.length === 0) return;
+
+      if (activeItemId && trashedIds.includes(activeItemId)) {
+        const remaining = items.filter((i) => !trashedIds.includes(i.id));
+        const nextItem =
+          remaining.find((i) => i.type !== "folder") ?? remaining[0] ?? null;
+        setActiveItemId(nextItem?.id ?? null);
+        if (!nextItem) setActiveView("all");
+        void savePreference("activeItemId", nextItem?.id ?? null);
+      }
+
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      setTrashToast({
+        id,
+        title: target?.title ?? "Item",
+        count: trashedIds.length,
+      });
+      toastTimerRef.current = setTimeout(() => {
+        setTrashToast(null);
+      }, 5500);
+    },
+    [activeItemId, items],
+  );
+
+  const handleRestoreFromTrash = useCallback(async (id: string) => {
+    const restored = await restoreItemFromTrash(id);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setTrashToast(null);
+    if (restored.length > 0) {
+      const item = await db.items.get(id);
+      if (item?.parentId) {
+        setExpandedIds((prev) => {
+          const next = new Set(prev);
+          next.add(item.parentId!);
+          return next;
+        });
+      }
+      setActiveItemId(id);
+      setActiveView("item");
+      void savePreference("activeItemId", id);
+    }
+  }, []);
+
+  const handlePermanentDelete = useCallback(async (id: string) => {
+    await deleteWorkspaceItemRecursive(id);
+  }, []);
+
+  const handleEmptyTrash = useCallback(async () => {
+    if (!activeWorkspaceId) return;
+    await emptyWorkspaceTrash(activeWorkspaceId);
+  }, [activeWorkspaceId]);
+
+  if (!booted) {
+    return <KomraLoadingScreen />;
+  }
+
+  return (
+    <div
+      className="flex h-screen w-screen overflow-hidden"
+      style={{
+        backgroundColor: "var(--komra-bg-primary)",
+        color: "var(--komra-text-primary)",
+      }}
+    >
+      <Sidebar
+        workspaces={workspaces}
+        activeWorkspace={activeWorkspace}
+        items={items}
+        activeItemId={activeItemId}
+        activeView={activeView}
+        trashedCount={trashedItems.length}
+        dueCountByDeck={dueCountByDeck}
+        totalDueCount={totalDueCount}
+        isCollapsed={sidebarCollapsed}
+        width={sidebarWidth}
+        expandedIds={expandedIds}
+        onWidthChange={setSidebarWidth}
+        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        onSelectWorkspace={(wsId) => void handleSelectWorkspace(wsId)}
+        onCreateWorkspace={(name) => void handleCreateWorkspace(name)}
+        onSelectItem={handleSelectItem}
+        onSelectAllView={() => {
+          setActiveView("all");
+          closeSidebarOnMobile();
+        }}
+        onSelectTrashView={() => {
+          setActiveView("trash");
+          closeSidebarOnMobile();
+        }}
+        onOpenImport={() => {
+          setImportOpen(true);
+          closeSidebarOnMobile();
+        }}
+        onOpenTemplates={() => {
+          setTemplatesOpen(true);
+          closeSidebarOnMobile();
+        }}
+        onOpenCommandSearch={() => {
+          setSearchOpen(true);
+          closeSidebarOnMobile();
+        }}
+        onOpenSettings={() => {
+          setSettingsOpen(true);
+          closeSidebarOnMobile();
+        }}
+        onToggleExpand={handleToggleExpand}
+        onExpandFolder={handleExpandFolder}
+        onMoveItem={(itemId, targetParentId) =>
+          void handleMoveItem(itemId, targetParentId)
+        }
+        onCreateItem={(parentId, type) => void handleCreateItem(parentId, type)}
+        onToggleFavorite={(id) => void handleToggleFavorite(id)}
+        onRenameItem={(id, title) => void handleRenameItem(id, title)}
+        onDuplicateItem={(id) => void handleDuplicateItem(id)}
+        onDeleteItem={(id) => void handleMoveToTrash(id)}
+      />
+
+      <main className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
+        <WorkspaceHeader
+          workspace={activeWorkspace}
+          items={items}
+          activeItem={activeItem}
+          activeView={activeView}
+          isSidebarCollapsed={sidebarCollapsed}
+          isSaving={isSaving}
+          onExpandSidebar={() => setSidebarCollapsed(false)}
+          onSelectItem={handleSelectItem}
+          onSelectAllView={() => setActiveView("all")}
+          onRenameItem={(id, title) => void handleRenameItem(id, title)}
+          onToggleFavorite={(id) => void handleToggleFavorite(id)}
+          onChangeEditorMode={(id, mode) =>
+            void handleChangeEditorMode(id, mode)
+          }
+          onCreateItem={(parentId, type) =>
+            void handleCreateItem(parentId, type)
+          }
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+
+        <div className="min-h-0 flex-1 overflow-hidden">
+          {activeView === "trash" ? (
+            <TrashView
+              trashedItems={trashedItems}
+              onRestoreItem={(id) => void handleRestoreFromTrash(id)}
+              onPermanentDeleteItem={(id) => void handlePermanentDelete(id)}
+              onEmptyTrash={() => void handleEmptyTrash()}
+            />
+          ) : activeView === "all" ? (
+            <AllItemsView
+              items={items}
+              dueCountByDeck={dueCountByDeck}
+              onSelectItem={handleSelectItem}
+              onToggleFavorite={(id) => void handleToggleFavorite(id)}
+              onDeleteItem={(id) => void handleMoveToTrash(id)}
+              onCreateItem={(parentId, type) =>
+                void handleCreateItem(parentId, type)
+              }
+            />
+          ) : activeItem ? (
+            activeItem.type === "folder" ? (
+              <AllItemsView
+                key={activeItem.id}
+                items={items}
+                folderItem={activeItem}
+                dueCountByDeck={dueCountByDeck}
+                onSelectItem={handleSelectItem}
+                onRenameItem={(id, title) => void handleRenameItem(id, title)}
+                onToggleFavorite={(id) => void handleToggleFavorite(id)}
+                onDeleteItem={(id) => void handleMoveToTrash(id)}
+                onCreateItem={(parentId, type) =>
+                  void handleCreateItem(parentId, type)
+                }
+              />
+            ) : activeItem.type === "text" ? (
+              <TextNoteWorkspace
+                key={activeItem.id}
+                item={activeItem}
+                onRenameItem={(id, title) => void handleRenameItem(id, title)}
+                onSavingChange={setIsSaving}
+              />
+            ) : activeItem.type === "canvas" ? (
+              <CanvasWorkspace
+                key={activeItem.id}
+                itemId={activeItem.id}
+                onSavingChange={setIsSaving}
+              />
+            ) : (
+              <DeckWorkspace
+                key={activeItem.id}
+                deckItem={activeItem}
+                onRenameDeck={(id, title) => void handleRenameItem(id, title)}
+              />
+            )
+          ) : (
+            <div className="flex h-full w-full items-center justify-center p-6">
+              <div className="max-w-[640px] text-center">
+                <div className="mx-auto mb-4 flex justify-center">
+                  <KomraLogo size={40} />
+                </div>
+                <h1
+                  className="text-[22px] font-bold"
+                  style={{ color: "var(--komra-text-primary)" }}
+                >
+                  Create your first learning space
+                </h1>
+                <p
+                  className="mt-1.5 text-[13.5px]"
+                  style={{ color: "var(--komra-text-secondary)" }}
+                >
+                  Organize into folders or create standalone notes, whiteboards,
+                  and spaced-repetition flashcard decks.
+                </p>
+
+                <div className="mt-6 grid gap-3 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateItem(null, "folder")}
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-amber-500"
+                  >
+                    <FolderPlus size={22} className="text-amber-500" />
+                    <span className="text-[13px] font-semibold">Folder</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateItem(null, "text")}
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-sky-500"
+                  >
+                    <FileText size={22} className="text-sky-500" />
+                    <span className="text-[13px] font-semibold">Text Note</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateItem(null, "canvas")}
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-violet-500"
+                  >
+                    <PenTool size={22} className="text-violet-500" />
+                    <span className="text-[13px] font-semibold">
+                      Canvas Note
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleCreateItem(null, "deck")}
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="flex flex-col items-center gap-2 rounded-xl border p-4 transition-colors hover:border-emerald-500"
+                  >
+                    <Layers size={22} className="text-emerald-500" />
+                    <span className="text-[13px] font-semibold">
+                      Flashcard Deck
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <SettingsModal
+        isOpen={settingsOpen}
+        workspace={activeWorkspace}
+        stats={{ items: items.length, flashcards: allFlashcards.length }}
+        onClose={() => setSettingsOpen(false)}
+        onWorkspaceRestored={(next) => {
+          setActiveWorkspaceId(next.workspaceId);
+          setActiveItemId(next.activeItemId);
+          setActiveView(next.activeItemId ? "item" : "all");
+        }}
+      />
+
+      <CommandSearchModal
+        isOpen={searchOpen}
+        items={items}
+        onClose={() => setSearchOpen(false)}
+        onSelectItem={handleSelectItem}
+        onCreateItem={(parentId, type) => void handleCreateItem(parentId, type)}
+      />
+
+      <ImportModal
+        isOpen={importOpen}
+        workspaceId={activeWorkspaceId}
+        onClose={() => setImportOpen(false)}
+        onImported={({ firstItemId, expandedFolderIds }) => {
+          setExpandedIds((prev) => {
+            const next = new Set(prev);
+            if (firstItemId) next.add(firstItemId);
+            for (const fid of expandedFolderIds ?? []) {
+              next.add(fid);
+            }
+            return next;
+          });
+          if (firstItemId) {
+            setActiveItemId(firstItemId);
+            setActiveView("item");
+            void savePreference("activeItemId", firstItemId);
+          }
+        }}
+        onSnapshotRestored={(next) => {
+          setActiveWorkspaceId(next.workspaceId);
+          setActiveItemId(next.activeItemId);
+          setActiveView(next.activeItemId ? "item" : "all");
+        }}
+      />
+
+      <TemplatesModal
+        isOpen={templatesOpen}
+        workspaceId={activeWorkspaceId}
+        onClose={() => setTemplatesOpen(false)}
+        onTemplateApplied={(createdId) => {
+          setExpandedIds((prev) => {
+            const next = new Set(prev);
+            next.add(createdId);
+            return next;
+          });
+          setActiveItemId(createdId);
+          setActiveView("item");
+          void savePreference("activeItemId", createdId);
+        }}
+      />
+
+      {/* Undo Trash Toast */}
+      {trashToast && (
+        <div
+          style={{
+            backgroundColor: "var(--komra-bg-elevated)",
+            borderColor: "var(--komra-border-strong)",
+            boxShadow: "var(--komra-shadow-popover)",
+          }}
+          className="fixed right-5 bottom-5 z-50 flex items-center gap-3 rounded-xl border px-3.5 py-2.5 text-[13px]"
+        >
+          <Trash2 size={15} className="text-[var(--komra-text-secondary)]" />
+          <span style={{ color: "var(--komra-text-primary)" }}>
+            Moved <strong>{trashToast.title}</strong>
+            {trashToast.count > 1 ? ` (+${trashToast.count - 1})` : ""} to Trash
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleRestoreFromTrash(trashToast.id)}
+            className="flex items-center gap-1 rounded-md bg-[var(--komra-accent-soft)] px-2 py-1 text-[12px] font-semibold text-[var(--komra-accent)] hover:opacity-90"
+          >
+            <RotateCcw size={12} />
+            Undo
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

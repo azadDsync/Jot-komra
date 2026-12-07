@@ -1,0 +1,219 @@
+"use client";
+
+import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { FileText, FolderPlus, Layers, PenTool, Search } from "lucide-react";
+import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
+import { ItemTypeIcon, itemTypeLabel } from "./ItemTypeIcon";
+
+interface CommandSearchModalProps {
+  isOpen: boolean;
+  items: WorkspaceItem[];
+  onClose: () => void;
+  onSelectItem: (id: string) => void;
+  onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
+}
+
+function CommandSearchInner({
+  items,
+  onClose,
+  onSelectItem,
+  onCreateItem,
+}: Omit<CommandSearchModalProps, "isOpen">) {
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const sorted = [...items].sort((a, b) => b.updatedAt - a.updatedAt);
+    if (!q) return sorted.slice(0, 12);
+    return sorted
+      .filter((item) => item.title.toLowerCase().includes(q))
+      .slice(0, 15);
+  }, [items, query]);
+
+  const safeActiveIndex =
+    matches.length > 0 ? Math.min(activeIndex, matches.length - 1) : 0;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActiveIndex((i) =>
+          matches.length > 0 ? (i + 1) % matches.length : 0,
+        );
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActiveIndex((i) =>
+          matches.length > 0 ? (i - 1 + matches.length) % matches.length : 0,
+        );
+      } else if (e.key === "Enter" && matches[safeActiveIndex]) {
+        e.preventDefault();
+        onSelectItem(matches[safeActiveIndex].id);
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [matches, safeActiveIndex, onClose, onSelectItem]);
+
+  return createPortal(
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-[14vh] backdrop-blur-[2px]"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Quick Search"
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          backgroundColor: "var(--komra-bg-elevated)",
+          borderColor: "var(--komra-border-strong)",
+          boxShadow: "var(--komra-shadow-popover)",
+        }}
+        className="w-full max-w-[560px] overflow-hidden rounded-2xl border"
+      >
+        <div
+          className="flex items-center gap-2.5 border-b px-4 py-3"
+          style={{ borderColor: "var(--komra-border)" }}
+        >
+          <Search size={16} className="shrink-0 text-[var(--komra-text-muted)]" />
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
+            placeholder="Search notes, canvases, and flashcard decks..."
+            className="w-full bg-transparent text-[14px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none"
+          />
+          <kbd
+            style={{
+              backgroundColor: "var(--komra-bg-secondary)",
+              borderColor: "var(--komra-border)",
+              color: "var(--komra-text-muted)",
+            }}
+            className="rounded border px-1.5 py-0.5 text-[10px]"
+          >
+            ESC
+          </kbd>
+        </div>
+
+        <div className="komra-scroll max-h-[320px] overflow-y-auto p-2">
+          {matches.length === 0 ? (
+            <div className="py-8 text-center text-[13px] text-[var(--komra-text-muted)]">
+              No items matching &ldquo;{query}&rdquo;
+            </div>
+          ) : (
+            matches.map((item, idx) => {
+              const selected = idx === safeActiveIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onMouseEnter={() => setActiveIndex(idx)}
+                  onClick={() => {
+                    onSelectItem(item.id);
+                    onClose();
+                  }}
+                  style={{
+                    backgroundColor: selected
+                      ? "var(--komra-bg-active)"
+                      : "transparent",
+                  }}
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left"
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <ItemTypeIcon type={item.type} size={15} />
+                    <span
+                      className="truncate text-[13.5px] font-medium"
+                      style={{ color: "var(--komra-text-primary)" }}
+                    >
+                      {item.title}
+                    </span>
+                  </span>
+                  <span
+                    className="shrink-0 text-[11px]"
+                    style={{ color: "var(--komra-text-muted)" }}
+                  >
+                    {itemTypeLabel(item.type)}
+                  </span>
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div
+          style={{
+            backgroundColor: "var(--komra-bg-secondary)",
+            borderColor: "var(--komra-border)",
+          }}
+          className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-[11.5px]"
+        >
+          <span style={{ color: "var(--komra-text-muted)" }}>Quick create:</span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                onCreateItem(null, "folder");
+                onClose();
+              }}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            >
+              <FolderPlus size={12} className="text-amber-500" />
+              Folder
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCreateItem(null, "text");
+                onClose();
+              }}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            >
+              <FileText size={12} className="text-sky-500" />
+              Text Note
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCreateItem(null, "canvas");
+                onClose();
+              }}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            >
+              <PenTool size={12} className="text-violet-500" />
+              Canvas
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onCreateItem(null, "deck");
+                onClose();
+              }}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+            >
+              <Layers size={12} className="text-emerald-500" />
+              Deck
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function CommandSearchModal({
+  isOpen,
+  ...rest
+}: CommandSearchModalProps) {
+  if (!isOpen || typeof document === "undefined") return null;
+  return <CommandSearchInner {...rest} />;
+}

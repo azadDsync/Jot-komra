@@ -1,0 +1,853 @@
+"use client";
+
+import React, { useMemo, useRef, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronsUpDown,
+  Download,
+  FolderOpen,
+  Layers,
+  LayoutTemplate,
+  PanelLeftClose,
+  Plus,
+  Search,
+  Settings,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import type {
+  Workspace,
+  WorkspaceItem,
+  WorkspaceItemType,
+} from "@/lib/types";
+import { KomraLogo } from "./KomraLogo";
+import { ItemTypeIcon } from "./ItemTypeIcon";
+import { CreateItemPopover } from "./CreateItemPopover";
+import { SidebarTreeItem } from "./SidebarTreeItem";
+
+interface SidebarProps {
+  workspaces: Workspace[];
+  activeWorkspace: Workspace | null;
+  items: WorkspaceItem[];
+  activeItemId: string | null;
+  activeView: "item" | "all" | "trash";
+  trashedCount: number;
+  dueCountByDeck: Map<string, number>;
+  totalDueCount: number;
+  isCollapsed: boolean;
+  width: number;
+  expandedIds: Set<string>;
+  onWidthChange: (width: number) => void;
+  onToggleCollapse: () => void;
+  onSelectWorkspace: (workspaceId: string) => void;
+  onCreateWorkspace: (name: string) => void;
+  onSelectItem: (itemId: string) => void;
+  onSelectAllView: () => void;
+  onSelectTrashView: () => void;
+  onOpenImport: () => void;
+  onOpenTemplates: () => void;
+  onOpenCommandSearch: () => void;
+  onOpenSettings: () => void;
+  onToggleExpand: (id: string) => void;
+  onExpandFolder: (id: string) => void;
+  onMoveItem: (itemId: string, targetParentId: string | null) => void;
+  onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
+  onToggleFavorite: (id: string) => void;
+  onRenameItem: (id: string, title: string) => void;
+  onDuplicateItem: (id: string) => void;
+  onDeleteItem: (id: string, descendantCount: number) => void;
+}
+
+export function Sidebar({
+  workspaces,
+  activeWorkspace,
+  items,
+  activeItemId,
+  activeView,
+  trashedCount,
+  dueCountByDeck,
+  totalDueCount,
+  isCollapsed,
+  width,
+  expandedIds,
+  onWidthChange,
+  onToggleCollapse,
+  onSelectWorkspace,
+  onCreateWorkspace,
+  onSelectItem,
+  onSelectAllView,
+  onSelectTrashView,
+  onOpenImport,
+  onOpenTemplates,
+  onOpenCommandSearch,
+  onOpenSettings,
+  onToggleExpand,
+  onExpandFolder,
+  onMoveItem,
+  onCreateItem,
+  onToggleFavorite,
+  onRenameItem,
+  onDuplicateItem,
+  onDeleteItem,
+}: SidebarProps) {
+  const [filterQuery, setFilterQuery] = useState("");
+  const [favoritesOpen, setFavoritesOpen] = useState(true);
+  const [treeOpen, setTreeOpen] = useState(true);
+  const [othersOpen, setOthersOpen] = useState(true);
+  const [wsDropdownOpen, setWsDropdownOpen] = useState(false);
+  const [newWsName, setNewWsName] = useState("");
+
+  const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
+  const draggingItemIdRef = useRef<string | null>(null);
+  const [isRootDragOver, setIsRootDragOver] = useState(false);
+
+  const [createPopover, setCreatePopover] = useState<{
+    anchorRect: DOMRect;
+    parentItem: WorkspaceItem | null;
+  } | null>(null);
+
+  const isResizingRef = useRef(false);
+
+  const childrenByParent = useMemo(() => {
+    const map = new Map<string | null, WorkspaceItem[]>();
+    const sorted = [...items].sort((a, b) => {
+      if (a.type === "folder" && b.type !== "folder") return -1;
+      if (a.type !== "folder" && b.type === "folder") return 1;
+      return a.order - b.order;
+    });
+    const folderIds = new Set(
+      sorted.filter((i) => i.type === "folder").map((i) => i.id),
+    );
+    for (const item of sorted) {
+      // Only folders may act as parent directories; leaf parents normalize to root
+      const normalizedParent =
+        item.parentId && folderIds.has(item.parentId) ? item.parentId : null;
+      const list = map.get(normalizedParent) ?? [];
+      list.push(item);
+      map.set(normalizedParent, list);
+    }
+    return map;
+  }, [items]);
+
+  const rootItems = useMemo(
+    () => childrenByParent.get(null) ?? [],
+    [childrenByParent],
+  );
+
+  const draggingItem = useMemo(
+    () =>
+      draggingItemId
+        ? (items.find((i) => i.id === draggingItemId) ?? null)
+        : null,
+    [draggingItemId, items],
+  );
+
+  const canMoveInto = useMemo(() => {
+    const byId = new Map(items.map((i) => [i.id, i]));
+    return (sourceId: string | null, targetParentId: string | null): boolean => {
+      if (!sourceId) return false;
+      const src = byId.get(sourceId);
+      if (!src) return false;
+      if (src.parentId === targetParentId) return false;
+
+      if (targetParentId === null) {
+        return src.parentId !== null;
+      }
+
+      const target = byId.get(targetParentId);
+      if (!target || target.type !== "folder") return false;
+      if (sourceId === targetParentId) return false;
+
+      // Reject moving a folder into any of its own descendants
+      let cursor: WorkspaceItem | undefined = target;
+      const seen = new Set<string>();
+      while (cursor && cursor.parentId && !seen.has(cursor.id)) {
+        seen.add(cursor.id);
+        if (cursor.parentId === sourceId) return false;
+        cursor = byId.get(cursor.parentId);
+      }
+      return true;
+    };
+  }, [items]);
+
+  const canDropAtRoot =
+    draggingItem !== null && draggingItem.parentId !== null;
+
+  const favoriteItems = useMemo(
+    () =>
+      [...items]
+        .filter((item) => item.isFavorite)
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    [items],
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return null;
+    return items.filter((item) => item.title.toLowerCase().includes(q));
+  }, [items, filterQuery]);
+
+  const firstDueDeckId = useMemo(() => {
+    for (const item of items) {
+      if (item.type === "deck" && (dueCountByDeck.get(item.id) ?? 0) > 0) {
+        return item.id;
+      }
+    }
+    return null;
+  }, [items, dueCountByDeck]);
+
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    isResizingRef.current = true;
+    const onMove = (moveEvent: MouseEvent) => {
+      if (!isResizingRef.current) return;
+      const clamped = Math.min(380, Math.max(220, moveEvent.clientX));
+      onWidthChange(clamped);
+    };
+    const onUp = () => {
+      isResizingRef.current = false;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+  };
+
+  if (isCollapsed) {
+    return null;
+  }
+
+  return (
+    <>
+      <div
+        onClick={onToggleCollapse}
+        aria-hidden="true"
+        className="fixed inset-0 z-30 bg-black/45 backdrop-blur-[1px] md:hidden"
+      />
+      <aside
+        style={{
+          width: `${width}px`,
+          backgroundColor: "var(--komra-bg-secondary)",
+          borderColor: "var(--komra-border)",
+        }}
+        className="fixed inset-y-0 left-0 z-40 flex h-full max-w-[85vw] shrink-0 flex-col border-r shadow-2xl select-none md:static md:z-auto md:max-w-none md:shadow-none"
+      >
+      {/* Top Workspace Switcher + Collapse Header */}
+      <div className="flex h-12 items-center justify-between gap-2 px-3 pt-1">
+        <div className="relative min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => setWsDropdownOpen((v) => !v)}
+            className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+          >
+            <KomraLogo size={20} className="shrink-0" />
+            <span
+              className="min-w-0 flex-1 truncate text-[13.5px] font-semibold"
+              style={{ color: "var(--komra-text-primary)" }}
+            >
+              {activeWorkspace?.name ?? "Komra"}
+            </span>
+            <ChevronsUpDown
+              size={13}
+              className="shrink-0 text-[var(--komra-text-muted)]"
+            />
+          </button>
+
+          {wsDropdownOpen && (
+            <div
+              style={{
+                backgroundColor: "var(--komra-bg-elevated)",
+                boxShadow: "var(--komra-shadow-popover)",
+                borderColor: "var(--komra-border)",
+              }}
+              className="absolute top-11 left-0 z-40 w-[240px] rounded-xl border p-1.5"
+            >
+              <div
+                className="px-2 py-1 text-[10px] font-semibold tracking-wider uppercase"
+                style={{ color: "var(--komra-text-muted)" }}
+              >
+                Workspaces
+              </div>
+              <div className="max-h-48 overflow-y-auto">
+                {workspaces.map((ws) => (
+                  <button
+                    key={ws.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectWorkspace(ws.id);
+                      setWsDropdownOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+                  >
+                    <span
+                      className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-bold text-white"
+                      style={{ backgroundColor: ws.color }}
+                    >
+                      {ws.name.charAt(0).toUpperCase()}
+                    </span>
+                    <span
+                      className="min-w-0 flex-1 truncate"
+                      style={{ color: "var(--komra-text-primary)" }}
+                    >
+                      {ws.name}
+                    </span>
+                    {ws.id === activeWorkspace?.id && (
+                      <Check size={14} className="text-[var(--komra-accent)]" />
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="my-1.5 border-t"
+                style={{ borderColor: "var(--komra-border)" }}
+              />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newWsName.trim()) return;
+                  onCreateWorkspace(newWsName.trim());
+                  setNewWsName("");
+                  setWsDropdownOpen(false);
+                }}
+                className="flex items-center gap-1 px-1 pb-0.5"
+              >
+                <input
+                  value={newWsName}
+                  onChange={(e) => setNewWsName(e.target.value)}
+                  placeholder="New workspace name..."
+                  className="min-w-0 flex-1 rounded-md border border-[var(--komra-border)] bg-[var(--komra-bg-primary)] px-2 py-1 text-[12px] text-[var(--komra-text-primary)] outline-none focus:border-[var(--komra-accent)]"
+                />
+                <button
+                  type="submit"
+                  className="rounded-md bg-[var(--komra-accent)] px-2 py-1 text-[11px] font-medium text-white hover:bg-[var(--komra-accent-hover)]"
+                >
+                  Add
+                </button>
+              </form>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          title="Collapse sidebar"
+          aria-label="Collapse sidebar"
+          onClick={onToggleCollapse}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.06] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
+        >
+          <PanelLeftClose size={16} />
+        </button>
+      </div>
+
+      {/* Quick Filter Search + New Item '+' Button */}
+      <div className="flex items-center gap-1.5 px-3 py-1.5">
+        <div
+          style={{
+            backgroundColor: "var(--komra-bg-primary)",
+            borderColor: "var(--komra-border)",
+          }}
+          className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg border px-2 focus-within:border-[var(--komra-accent)]"
+        >
+          <Search size={13} className="shrink-0 text-[var(--komra-text-muted)]" />
+          <input
+            type="text"
+            value={filterQuery}
+            onChange={(e) => setFilterQuery(e.target.value)}
+            placeholder="Quick filter..."
+            aria-label="Quick filter workspace items"
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none"
+          />
+          {filterQuery ? (
+            <button
+              type="button"
+              onClick={() => setFilterQuery("")}
+              aria-label="Clear filter"
+              className="text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
+            >
+              <X size={13} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenCommandSearch}
+              title="Open Quick Search (Ctrl+K)"
+              className="rounded border border-[var(--komra-border)] px-1 py-0.2 text-[10px] font-medium text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
+            >
+              ⌘K
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          title="Create Folder, Note, Canvas, or Deck"
+          aria-label="Create new item"
+          onClick={(e) => {
+            const rect = (
+              e.currentTarget as HTMLButtonElement
+            ).getBoundingClientRect();
+            setCreatePopover({ anchorRect: rect, parentItem: null });
+          }}
+          style={{
+            backgroundColor: "var(--komra-bg-primary)",
+            borderColor: "var(--komra-border)",
+          }}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-[var(--komra-text-secondary)] transition-colors hover:border-[var(--komra-accent)] hover:text-[var(--komra-accent)]"
+        >
+          <Plus size={15} />
+        </button>
+      </div>
+
+      {/* Primary Workspace Navigation */}
+      <div className="flex flex-col gap-0.5 px-2 pt-1 pb-2">
+        <button
+          type="button"
+          onClick={onSelectAllView}
+          style={{
+            backgroundColor:
+              activeView === "all" ? "var(--komra-bg-active)" : undefined,
+          }}
+          className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+        >
+          <span className="flex items-center gap-2">
+            <FolderOpen
+              size={15}
+              className="text-[var(--komra-text-secondary)]"
+            />
+            <span
+              className={activeView === "all" ? "font-medium" : ""}
+              style={{ color: "var(--komra-text-primary)" }}
+            >
+              All Items
+            </span>
+          </span>
+          <span
+            className="text-[11px]"
+            style={{ color: "var(--komra-text-muted)" }}
+          >
+            {items.length}
+          </span>
+        </button>
+
+        {firstDueDeckId && (
+          <button
+            type="button"
+            onClick={() => onSelectItem(firstDueDeckId)}
+            className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+          >
+            <span className="flex items-center gap-2">
+              <Layers size={15} className="text-emerald-500" />
+              <span style={{ color: "var(--komra-text-primary)" }}>
+                Due Flashcards
+              </span>
+            </span>
+            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+              {totalDueCount} due
+            </span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+        >
+          <Settings size={15} className="text-[var(--komra-text-secondary)]" />
+          <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
+        </button>
+      </div>
+
+      {/* Scrollable Sections: Filtered View OR Favorites + Organize Tree */}
+      <div className="komra-scroll flex-1 overflow-y-auto px-2 pb-4">
+        {filteredItems !== null ? (
+          <div className="pt-1">
+            <div
+              className="px-2 pb-1.5 text-[11px] font-semibold tracking-wide uppercase"
+              style={{ color: "var(--komra-text-muted)" }}
+            >
+              Matches ({filteredItems.length})
+            </div>
+            {filteredItems.length === 0 ? (
+              <div
+                className="rounded-lg px-2.5 py-4 text-center text-[12px]"
+                style={{ color: "var(--komra-text-muted)" }}
+              >
+                No items matching &ldquo;{filterQuery}&rdquo;
+              </div>
+            ) : (
+              <div className="flex flex-col gap-0.5">
+                {filteredItems.map((item) => {
+                  const selected =
+                    activeView === "item" && activeItemId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectItem(item.id)}
+                      style={{
+                        backgroundColor: selected
+                          ? "var(--komra-bg-active)"
+                          : undefined,
+                      }}
+                      className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                    >
+                      <ItemTypeIcon type={item.type} size={14} />
+                      <span
+                        className="min-w-0 flex-1 truncate"
+                        style={{ color: "var(--komra-text-primary)" }}
+                      >
+                        {item.title}
+                      </span>
+                      {item.isFavorite && (
+                        <Star
+                          size={11}
+                          className="shrink-0 text-amber-500"
+                          fill="currentColor"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Favorites Section */}
+            <div className="mb-3">
+              <button
+                type="button"
+                onClick={() => setFavoritesOpen((v) => !v)}
+                className="flex w-full items-center gap-1 rounded px-1.5 py-1 text-[11.5px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
+                style={{ color: "var(--komra-text-muted)" }}
+              >
+                {favoritesOpen ? (
+                  <ChevronDown size={12} />
+                ) : (
+                  <ChevronRight size={12} />
+                )}
+                <span>Favorites</span>
+              </button>
+
+              {favoritesOpen && (
+                <div className="mt-0.5 flex flex-col gap-0.5">
+                  {favoriteItems.length === 0 ? (
+                    <div
+                      className="flex flex-col items-center justify-center rounded-lg py-3 text-center"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      <Star size={14} className="mb-1 opacity-60" />
+                      <span className="text-[11px]">No favorites yet</span>
+                    </div>
+                  ) : (
+                    favoriteItems.map((fav) => {
+                      const isSelected =
+                        activeView === "item" && activeItemId === fav.id;
+                      const dueCount =
+                        fav.type === "deck"
+                          ? (dueCountByDeck.get(fav.id) ?? 0)
+                          : 0;
+                      return (
+                        <div
+                          key={fav.id}
+                          onClick={() => onSelectItem(fav.id)}
+                          style={{
+                            backgroundColor: isSelected
+                              ? "var(--komra-bg-active)"
+                              : undefined,
+                          }}
+                          className="group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[12.5px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                        >
+                          <ItemTypeIcon type={fav.type} size={13.5} />
+                          <span
+                            className="min-w-0 flex-1 truncate"
+                            style={{
+                              color: isSelected
+                                ? "var(--komra-text-primary)"
+                                : "var(--komra-text-secondary)",
+                            }}
+                          >
+                            {fav.title}
+                          </span>
+                          {dueCount > 0 && (
+                            <span className="rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-600 group-hover:hidden dark:text-emerald-400">
+                              {dueCount}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            title="Unfavorite"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleFavorite(fav.id);
+                            }}
+                            className="hidden h-5 w-5 items-center justify-center rounded text-amber-500 hover:bg-black/10 group-hover:flex dark:hover:bg-white/10"
+                          >
+                            <Star size={11} fill="currentColor" />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Organize / Directory & Standalone Tree */}
+            <div
+              data-organize-dropzone="true"
+              onDragOver={(e) => {
+                const activeId = draggingItemIdRef.current ?? draggingItemId;
+                if (!canMoveInto(activeId, null)) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (!isRootDragOver) setIsRootDragOver(true);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                  setIsRootDragOver(false);
+                }
+              }}
+              onDrop={(e) => {
+                const activeId =
+                  draggingItemIdRef.current ||
+                  draggingItemId ||
+                  e.dataTransfer.getData("text/plain");
+                if (!canMoveInto(activeId, null)) return;
+                e.preventDefault();
+                setIsRootDragOver(false);
+                draggingItemIdRef.current = null;
+                setDraggingItemId(null);
+                onMoveItem(activeId, null);
+              }}
+              className={`rounded-lg transition-colors ${
+                isRootDragOver
+                  ? "bg-[var(--komra-accent-soft)] ring-1 ring-[var(--komra-accent)]"
+                  : ""
+              }`}
+            >
+              <div className="flex items-center justify-between px-1.5 py-1">
+                <button
+                  type="button"
+                  onClick={() => setTreeOpen((v) => !v)}
+                  className="flex items-center gap-1 text-[11.5px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
+                  style={{ color: "var(--komra-text-muted)" }}
+                >
+                  {treeOpen ? (
+                    <ChevronDown size={12} />
+                  ) : (
+                    <ChevronRight size={12} />
+                  )}
+                  <span>Organize</span>
+                  {canDropAtRoot && (
+                    <span className="ml-1 rounded bg-[var(--komra-accent-soft)] px-1 text-[9.5px] text-[var(--komra-accent)]">
+                      Drop for root
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  title="New root folder or item"
+                  aria-label="Create root item"
+                  onClick={(e) => {
+                    const rect = (
+                      e.currentTarget as HTMLButtonElement
+                    ).getBoundingClientRect();
+                    setCreatePopover({ anchorRect: rect, parentItem: null });
+                  }}
+                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--komra-text-muted)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/10"
+                >
+                  <Plus size={13} />
+                </button>
+              </div>
+
+              {treeOpen && (
+                <div role="tree" className="mt-0.5 flex flex-col gap-0.5 pb-2">
+                  {rootItems.length === 0 ? (
+                    <div
+                      className="rounded-lg border border-dashed px-3 py-4 text-center text-[12px]"
+                      style={{
+                        borderColor: "var(--komra-border)",
+                        color: "var(--komra-text-muted)",
+                      }}
+                    >
+                      Workspace is empty. Click <strong>+</strong> to create a
+                      Folder, Note, Canvas, or Deck.
+                    </div>
+                  ) : (
+                    rootItems.map((root) => (
+                      <SidebarTreeItem
+                        key={root.id}
+                        item={root}
+                        depth={0}
+                        childrenByParent={childrenByParent}
+                        expandedIds={expandedIds}
+                        activeItemId={activeItemId}
+                        activeView={activeView}
+                        dueCountByDeck={dueCountByDeck}
+                        draggingItemId={draggingItemId}
+                        getDraggingItemId={() => draggingItemIdRef.current}
+                        canMoveInto={canMoveInto}
+                        onDragStartItem={(id) => {
+                          draggingItemIdRef.current = id;
+                          setDraggingItemId(id);
+                        }}
+                        onDragEndItem={() => {
+                          draggingItemIdRef.current = null;
+                          setDraggingItemId(null);
+                          setIsRootDragOver(false);
+                        }}
+                        onMoveItem={(itemId, targetParentId) => {
+                          draggingItemIdRef.current = null;
+                          setDraggingItemId(null);
+                          setIsRootDragOver(false);
+                          onMoveItem(itemId, targetParentId);
+                        }}
+                        onToggleExpand={onToggleExpand}
+                        onExpandFolder={onExpandFolder}
+                        onSelectItem={onSelectItem}
+                        onOpenCreateMenu={(rect, parentItem) =>
+                          setCreatePopover({ anchorRect: rect, parentItem })
+                        }
+                        onCreateDirectChild={(parentId, type) =>
+                          onCreateItem(parentId, type)
+                        }
+                        onToggleFavorite={onToggleFavorite}
+                        onRename={onRenameItem}
+                        onDuplicate={onDuplicateItem}
+                        onDelete={onDeleteItem}
+                      />
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Others Section (AFFiNE-style: Trash, Import, Template) */}
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setOthersOpen((v) => !v)}
+                className="flex w-full items-center gap-1 rounded px-1.5 py-1 text-[11.5px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
+                style={{ color: "var(--komra-text-muted)" }}
+              >
+                {othersOpen ? (
+                  <ChevronDown size={12} />
+                ) : (
+                  <ChevronRight size={12} />
+                )}
+                <span>Others</span>
+              </button>
+
+              {othersOpen && (
+                <div className="mt-0.5 flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={onSelectTrashView}
+                    style={{
+                      backgroundColor:
+                        activeView === "trash"
+                          ? "var(--komra-bg-active)"
+                          : undefined,
+                    }}
+                    className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Trash2
+                        size={14}
+                        className="text-[var(--komra-text-secondary)]"
+                      />
+                      <span
+                        className={activeView === "trash" ? "font-medium" : ""}
+                        style={{ color: "var(--komra-text-primary)" }}
+                      >
+                        Trash
+                      </span>
+                    </span>
+                    {trashedCount > 0 && (
+                      <span
+                        className="rounded-full px-1.5 py-0.2 text-[10.5px] font-medium"
+                        style={{
+                          backgroundColor: "var(--komra-bg-active)",
+                          color: "var(--komra-text-secondary)",
+                        }}
+                      >
+                        {trashedCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenImport}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                  >
+                    <Download
+                      size={14}
+                      className="text-[var(--komra-text-secondary)]"
+                    />
+                    <span style={{ color: "var(--komra-text-primary)" }}>
+                      Import
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={onOpenTemplates}
+                    className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                  >
+                    <LayoutTemplate
+                      size={14}
+                      className="text-[var(--komra-text-secondary)]"
+                    />
+                    <span style={{ color: "var(--komra-text-primary)" }}>
+                      Template
+                    </span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Subtle Offline-First Footer */}
+      <div
+        className="flex items-center justify-between border-t px-3 py-2 text-[11px]"
+        style={{
+          borderColor: "var(--komra-border)",
+          color: "var(--komra-text-muted)",
+        }}
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          Offline-first · IndexedDB
+        </span>
+        <span className="font-mono text-[10px]">Komra</span>
+      </div>
+
+      {/* 4-Choice Creation Popover (Folder, Text Note, Canvas Note, Flashcard Deck) */}
+      {createPopover && (
+        <CreateItemPopover
+          anchorRect={createPopover.anchorRect}
+          parentTitle={createPopover.parentItem?.title ?? null}
+          onSelect={(type) =>
+            onCreateItem(createPopover.parentItem?.id ?? null, type)
+          }
+          onClose={() => setCreatePopover(null)}
+        />
+      )}
+
+      {/* Resize Handle */}
+      <div
+        onMouseDown={startResize}
+        title="Drag to resize sidebar"
+        className="hidden md:block absolute top-0 right-0 h-full w-1 cursor-col-resize transition-colors hover:bg-[var(--komra-accent)]/50"
+      />
+    </aside>
+    </>
+  );
+}
