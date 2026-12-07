@@ -505,11 +505,7 @@ export function KomraWorkspace() {
           onChangeEditorMode={(id, mode) =>
             void handleChangeEditorMode(id, mode)
           }
-          onCreateItem={(parentId, type) =>
-            void handleCreateItem(parentId, type)
-          }
           onPrintItem={(target) => setPrintItem(target)}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         <div className="min-h-0 flex-1 overflow-hidden">

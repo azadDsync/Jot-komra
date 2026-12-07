@@ -484,15 +484,6 @@ export function Sidebar({
             </span>
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
-        >
-          <Settings size={15} className="text-[var(--komra-text-secondary)]" />
-          <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
-        </button>
       </div>
 
       {/* Scrollable Sections: Filtered View OR Favorites + Organize Tree */}
@@ -858,6 +849,21 @@ export function Sidebar({
             </div>
           </>
         )}
+      </div>
+
+      {/* Bottom Settings & Offline Status */}
+      <div
+        className="border-t px-2 pt-1.5 pb-1"
+        style={{ borderColor: "var(--komra-border)" }}
+      >
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+        >
+          <Settings size={15} className="text-[var(--komra-text-secondary)]" />
+          <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
+        </button>
       </div>
 
       {/* Subtle Offline-First Footer */}

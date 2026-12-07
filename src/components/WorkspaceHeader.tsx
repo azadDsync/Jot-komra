@@ -10,9 +10,7 @@ import {
   Moon,
   PanelLeftOpen,
   PenTool,
-  Plus,
   Printer,
-  Settings,
   Star,
   Sun,
 } from "lucide-react";
@@ -20,7 +18,6 @@ import type {
   TextEditorMode,
   Workspace,
   WorkspaceItem,
-  WorkspaceItemType,
 } from "@/lib/types";
 import {
   exportWorkspaceItem,
@@ -28,7 +25,6 @@ import {
 } from "@/lib/exporters";
 import { ItemTypeIcon } from "./ItemTypeIcon";
 import { useTheme } from "./ThemeProvider";
-import { CreateItemPopover } from "./CreateItemPopover";
 
 interface WorkspaceHeaderProps {
   workspace: Workspace | null;
@@ -43,9 +39,7 @@ interface WorkspaceHeaderProps {
   onRenameItem: (id: string, title: string) => void;
   onToggleFavorite: (id: string) => void;
   onChangeEditorMode: (id: string, mode: TextEditorMode) => void;
-  onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
   onPrintItem: (item: WorkspaceItem) => void;
-  onOpenSettings: () => void;
 }
 
 const MODE_OPTIONS: {
@@ -71,14 +65,11 @@ export function WorkspaceHeader({
   onRenameItem,
   onToggleFavorite,
   onChangeEditorMode,
-  onCreateItem,
   onPrintItem,
-  onOpenSettings,
 }: WorkspaceHeaderProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState("");
-  const [createAnchor, setCreateAnchor] = useState<DOMRect | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
@@ -301,7 +292,7 @@ export function WorkspaceHeader({
         </div>
       )}
 
-      {/* Right: Save status, Favorite, New Item, Theme Toggle */}
+      {/* Right: Save status, Favorite, Print, Export, Theme Toggle */}
       <div className="flex shrink-0 items-center gap-1.5">
         {activeView === "item" && activeItem && (
           <span
@@ -409,19 +400,6 @@ export function WorkspaceHeader({
 
         <button
           type="button"
-          onClick={(e) => {
-            setCreateAnchor(
-              (e.currentTarget as HTMLButtonElement).getBoundingClientRect(),
-            );
-          }}
-          className="flex h-7 items-center gap-1 rounded-md bg-[var(--komra-accent)] px-2.5 text-[12px] font-medium text-white transition-colors hover:bg-[var(--komra-accent-hover)]"
-        >
-          <Plus size={14} />
-          <span className="hidden sm:inline">New</span>
-        </button>
-
-        <button
-          type="button"
           title={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
           aria-label="Toggle color theme"
           onClick={toggleTheme}
@@ -429,37 +407,7 @@ export function WorkspaceHeader({
         >
           {resolvedTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
         </button>
-
-        <button
-          type="button"
-          title="Settings"
-          aria-label="Open Settings"
-          onClick={onOpenSettings}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
-        >
-          <Settings size={15} />
-        </button>
       </div>
-
-      {createAnchor && (
-        <CreateItemPopover
-          anchorRect={createAnchor}
-          parentTitle={
-            activeView === "item" && activeItem?.type === "folder"
-              ? activeItem.title
-              : null
-          }
-          onSelect={(type) =>
-            onCreateItem(
-              activeView === "item" && activeItem?.type === "folder"
-                ? activeItem.id
-                : null,
-              type,
-            )
-          }
-          onClose={() => setCreateAnchor(null)}
-        />
-      )}
     </header>
   );
 }
