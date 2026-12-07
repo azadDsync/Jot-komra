@@ -1,7 +1,10 @@
 import { db } from "./db";
 import { applyCardReview, createInitialCardSchedule } from "./srs";
 import type {
+  DeckTypographyStyle,
   Flashcard,
+  FlashcardDrawingData,
+  FlashcardImageAttachment,
   KomraBackupPayload,
   RatingChoice,
   TextEditorMode,
@@ -1079,22 +1082,50 @@ export async function loadCanvasScene(itemId: string) {
   return db.canvasScenes.get(itemId);
 }
 
-export async function createFlashcard(params: {
-  deckId: string;
+export interface FlashcardContentInput {
   front: string;
   back: string;
-}): Promise<Flashcard> {
+  frontImages?: FlashcardImageAttachment[];
+  backImages?: FlashcardImageAttachment[];
+  frontDrawing?: FlashcardDrawingData | null;
+  backDrawing?: FlashcardDrawingData | null;
+  cardStyle?: Partial<DeckTypographyStyle>;
+}
+
+function buildFlashcardRecord(
+  deckId: string,
+  input: FlashcardContentInput,
+  timestamp: number,
+  schedule: ReturnType<typeof createInitialCardSchedule>,
+): Flashcard {
+  return {
+    id: makeId(),
+    deckId,
+    front: input.front.trim(),
+    back: input.back.trim(),
+    ...(input.frontImages && input.frontImages.length > 0
+      ? { frontImages: input.frontImages }
+      : {}),
+    ...(input.backImages && input.backImages.length > 0
+      ? { backImages: input.backImages }
+      : {}),
+    ...(input.frontDrawing ? { frontDrawing: input.frontDrawing } : {}),
+    ...(input.backDrawing ? { backDrawing: input.backDrawing } : {}),
+    ...(input.cardStyle && Object.keys(input.cardStyle).length > 0
+      ? { cardStyle: input.cardStyle }
+      : {}),
+    ...schedule,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+  };
+}
+
+export async function createFlashcard(
+  params: { deckId: string } & FlashcardContentInput,
+): Promise<Flashcard> {
   const now = new Date();
   const schedule = createInitialCardSchedule(now);
-  const card: Flashcard = {
-    id: makeId(),
-    deckId: params.deckId,
-    front: params.front.trim(),
-    back: params.back.trim(),
-    ...schedule,
-    createdAt: now.getTime(),
-    updatedAt: now.getTime(),
-  };
+  const card = buildFlashcardRecord(params.deckId, params, now.getTime(), schedule);
 
   await db.transaction("rw", [db.flashcards, db.items], async () => {
     await db.flashcards.add(card);
@@ -1104,14 +1135,43 @@ export async function createFlashcard(params: {
   return card;
 }
 
+export async function createFlashcardsBulk(params: {
+  deckId: string;
+  cards: FlashcardContentInput[];
+}): Promise<Flashcard[]> {
+  if (params.cards.length === 0) return [];
+  const baseMs = Date.now();
+  const records: Flashcard[] = params.cards.map((input, idx) => {
+    const schedule = createInitialCardSchedule(new Date(baseMs));
+    return buildFlashcardRecord(params.deckId, input, baseMs + idx, schedule);
+  });
+
+  await db.transaction("rw", [db.flashcards, db.items], async () => {
+    await db.flashcards.bulkAdd(records);
+    await db.items.update(params.deckId, { updatedAt: baseMs });
+  });
+
+  return records;
+}
+
 export async function updateFlashcardContent(
   cardId: string,
-  front: string,
-  back: string,
+  input: FlashcardContentInput | string,
+  legacyBack?: string,
 ): Promise<void> {
+  const normalized: FlashcardContentInput =
+    typeof input === "string"
+      ? { front: input, back: legacyBack ?? "" }
+      : input;
+
   await db.flashcards.update(cardId, {
-    front: front.trim(),
-    back: back.trim(),
+    front: normalized.front.trim(),
+    back: normalized.back.trim(),
+    frontImages: normalized.frontImages ?? [],
+    backImages: normalized.backImages ?? [],
+    frontDrawing: normalized.frontDrawing ?? null,
+    backDrawing: normalized.backDrawing ?? null,
+    cardStyle: normalized.cardStyle,
     updatedAt: Date.now(),
   });
 }

@@ -130,7 +130,9 @@ describe("importers and exporters", () => {
     expect(decks).toHaveLength(1);
     expect(decks[0].title).toBe("Medicine :: Cardiology");
 
-    const cards = await db.flashcards.where("deckId").equals(decks[0].id).toArray();
+    const cards = (
+      await db.flashcards.where("deckId").equals(decks[0].id).toArray()
+    ).sort((a, b) => a.createdAt - b.createdAt);
     expect(cards.map((c) => c.front)).toEqual([
       "Normal HR is [...] bpm.",
       "Normal HR is 60-100 [...].",

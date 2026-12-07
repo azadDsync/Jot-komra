@@ -6,6 +6,29 @@ export type ThemeMode = "system" | "light" | "dark";
 
 export type RatingChoice = "again" | "hard" | "good" | "easy";
 
+export type CardFontFamily = "sans" | "serif" | "mono" | "handwritten";
+export type CardTextSize = "sm" | "md" | "lg" | "xl";
+export type CardTextAlign = "center" | "left";
+
+export interface DeckTypographyStyle {
+  fontFamily: CardFontFamily;
+  fontSize: CardTextSize;
+  textAlign: CardTextAlign;
+}
+
+export interface FlashcardImageAttachment {
+  id: string;
+  dataUrl: string;
+  name?: string;
+}
+
+export interface FlashcardDrawingData {
+  elements: unknown[];
+  appState: Record<string, unknown>;
+  files: Record<string, unknown>;
+  previewDataUrl: string;
+}
+
 export interface Workspace {
   id: string;
   name: string;
@@ -60,6 +83,11 @@ export interface Flashcard {
   deckId: string;
   front: string;
   back: string;
+  frontImages?: FlashcardImageAttachment[];
+  backImages?: FlashcardImageAttachment[];
+  frontDrawing?: FlashcardDrawingData | null;
+  backDrawing?: FlashcardDrawingData | null;
+  cardStyle?: Partial<DeckTypographyStyle>;
   nextReviewDate: number;
   interval: number;
   easeFactor: number;

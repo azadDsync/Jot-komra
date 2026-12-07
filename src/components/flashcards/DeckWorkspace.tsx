@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   Edit3,
+  FileStack,
   Layers,
   Play,
   Plus,
@@ -19,17 +20,37 @@ import {
 import { db } from "@/lib/db";
 import { exportDeckAsCsv } from "@/lib/exporters";
 import {
+  DEFAULT_DECK_STYLE,
+  FONT_FAMILY_OPTIONS,
+  hasFlashcardSideContent,
+  resolveDeckTypography,
+  TEXT_SIZE_OPTIONS,
+} from "@/lib/flashcards";
+import {
   formatStoredInterval,
   getCardStageLabel,
   previewCardRatings,
 } from "@/lib/srs";
-import type { Flashcard, RatingChoice, WorkspaceItem } from "@/lib/types";
+import type {
+  DeckTypographyStyle,
+  Flashcard,
+  FlashcardDrawingData,
+  FlashcardImageAttachment,
+  RatingChoice,
+  WorkspaceItem,
+} from "@/lib/types";
 import {
   createFlashcard,
   deleteFlashcard,
+  getPreference,
   reviewFlashcard,
+  savePreference,
   updateFlashcardContent,
 } from "@/lib/workspace-actions";
+import { BulkCreateCardsModal } from "./BulkCreateCardsModal";
+import { DeckTypographyPopover } from "./DeckTypographyControls";
+import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
+import { FlashcardSideEditor } from "./FlashcardSideEditor";
 
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
@@ -98,9 +119,23 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
   const [searchQuery, setSearchQuery] = useState("");
 
   const [showComposer, setShowComposer] = useState(false);
+  const [showBulkModal, setShowBulkModal] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [frontDraft, setFrontDraft] = useState("");
   const [backDraft, setBackDraft] = useState("");
+  const [frontImages, setFrontImages] = useState<FlashcardImageAttachment[]>([]);
+  const [backImages, setBackImages] = useState<FlashcardImageAttachment[]>([]);
+  const [frontDrawing, setFrontDrawing] = useState<FlashcardDrawingData | null>(
+    null,
+  );
+  const [backDrawing, setBackDrawing] = useState<FlashcardDrawingData | null>(
+    null,
+  );
+  const [cardStyleOverride, setCardStyleOverride] = useState<
+    Partial<DeckTypographyStyle> | undefined
+  >(undefined);
+  const [deckStyle, setDeckStyle] =
+    useState<DeckTypographyStyle>(DEFAULT_DECK_STYLE);
 
   const [mode, setMode] = useState<"overview" | "study">("overview");
   const [sessionQueue, setSessionQueue] = useState<Flashcard[]>([]);
@@ -123,6 +158,27 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
     const interval = setInterval(() => setNowMs(Date.now()), 30_000);
     return () => clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    getPreference<Partial<DeckTypographyStyle>>(`deckStyle:${deckItem.id}`).then(
+      (saved) => {
+        if (cancelled) return;
+        setDeckStyle(resolveDeckTypography(saved));
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [deckItem.id]);
+
+  const handleChangeDeckStyle = useCallback(
+    (next: DeckTypographyStyle) => {
+      setDeckStyle(next);
+      void savePreference(`deckStyle:${deckItem.id}`, next);
+    },
+    [deckItem.id],
+  );
 
   const dueCards = useMemo(() => {
     return [...cards]
@@ -264,6 +320,11 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
     setEditingCardId(null);
     setFrontDraft("");
     setBackDraft("");
+    setFrontImages([]);
+    setBackImages([]);
+    setFrontDrawing(null);
+    setBackDrawing(null);
+    setCardStyleOverride(undefined);
     setShowComposer(true);
   };
 
@@ -271,27 +332,65 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
     setEditingCardId(card.id);
     setFrontDraft(card.front);
     setBackDraft(card.back);
+    setFrontImages(card.frontImages ?? []);
+    setBackImages(card.backImages ?? []);
+    setFrontDrawing(card.frontDrawing ?? null);
+    setBackDrawing(card.backDrawing ?? null);
+    setCardStyleOverride(card.cardStyle);
     setShowComposer(true);
   };
 
-  const saveCardForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!frontDraft.trim() || !backDraft.trim()) return;
+  const canSaveCard =
+    hasFlashcardSideContent({
+      text: frontDraft,
+      images: frontImages,
+      drawing: frontDrawing,
+    }) &&
+    hasFlashcardSideContent({
+      text: backDraft,
+      images: backImages,
+      drawing: backDrawing,
+    });
+
+  const submitCardForm = async () => {
+    if (!canSaveCard) return;
+
+    const payload = {
+      front: frontDraft,
+      back: backDraft,
+      frontImages,
+      backImages,
+      frontDrawing,
+      backDrawing,
+      cardStyle:
+        cardStyleOverride && Object.keys(cardStyleOverride).length > 0
+          ? cardStyleOverride
+          : undefined,
+    };
 
     if (editingCardId) {
-      await updateFlashcardContent(editingCardId, frontDraft, backDraft);
+      await updateFlashcardContent(editingCardId, payload);
       setShowComposer(false);
       setEditingCardId(null);
     } else {
       await createFlashcard({
         deckId: deckItem.id,
-        front: frontDraft,
-        back: backDraft,
+        ...payload,
       });
       setFrontDraft("");
       setBackDraft("");
+      setFrontImages([]);
+      setBackImages([]);
+      setFrontDrawing(null);
+      setBackDrawing(null);
+      setCardStyleOverride(undefined);
     }
     setNowMs(Date.now());
+  };
+
+  const saveCardForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await submitCardForm();
   };
 
   const commitDeckTitle = () => {
@@ -345,11 +444,17 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
               </div>
             </div>
 
-            <div
-              className="text-[12px] font-medium"
-              style={{ color: "var(--komra-text-secondary)" }}
-            >
-              {progressPct}%
+            <div className="flex items-center gap-2.5">
+              <DeckTypographyPopover
+                style={deckStyle}
+                onChange={handleChangeDeckStyle}
+              />
+              <div
+                className="text-[12px] font-medium"
+                style={{ color: "var(--komra-text-secondary)" }}
+              >
+                {progressPct}%
+              </div>
             </div>
           </div>
 
@@ -401,36 +506,64 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                   </span>
                 </div>
 
-                <div className="my-6 flex flex-col items-center justify-center text-center">
-                  {!isFlipped ? (
-                    <p
-                      className="max-w-[560px] whitespace-pre-wrap text-[20px] font-semibold leading-relaxed sm:text-[23px]"
-                      style={{ color: "var(--komra-text-primary)" }}
-                    >
-                      {currentStudyCard.front}
-                    </p>
-                  ) : (
-                    <div className="w-full max-w-[560px] space-y-5">
-                      <p
-                        className="whitespace-pre-wrap text-[14px] font-medium"
-                        style={{ color: "var(--komra-text-muted)" }}
-                      >
-                        {currentStudyCard.front}
-                      </p>
-                      <div
-                        className="mx-auto h-px w-16"
-                        style={{
-                          backgroundColor: "var(--komra-border-strong)",
-                        }}
-                      />
-                      <p
-                        className="whitespace-pre-wrap text-[18px] font-medium leading-relaxed sm:text-[20px]"
-                        style={{ color: "var(--komra-text-primary)" }}
-                      >
-                        {currentStudyCard.back}
-                      </p>
-                    </div>
-                  )}
+                <div className="my-6 flex flex-col items-center justify-center">
+                  {(() => {
+                    const cardTypography = resolveDeckTypography(
+                      deckStyle,
+                      currentStudyCard.cardStyle,
+                    );
+                    if (!isFlipped) {
+                      return (
+                        <div className="w-full max-w-[620px]">
+                          <FlashcardMarkdown
+                            content={currentStudyCard.front}
+                            typography={cardTypography}
+                            context="study"
+                          />
+                          <FlashcardMediaView
+                            images={currentStudyCard.frontImages}
+                            drawing={currentStudyCard.frontDrawing}
+                          />
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="w-full max-w-[620px] space-y-5">
+                        <div style={{ color: "var(--komra-text-muted)" }}>
+                          <FlashcardMarkdown
+                            content={currentStudyCard.front}
+                            typography={{
+                              ...cardTypography,
+                              fontSize: "sm",
+                            }}
+                            context="study"
+                          />
+                          <FlashcardMediaView
+                            images={currentStudyCard.frontImages}
+                            drawing={currentStudyCard.frontDrawing}
+                            compact
+                          />
+                        </div>
+                        <div
+                          className="mx-auto h-px w-16"
+                          style={{
+                            backgroundColor: "var(--komra-border-strong)",
+                          }}
+                        />
+                        <div style={{ color: "var(--komra-text-primary)" }}>
+                          <FlashcardMarkdown
+                            content={currentStudyCard.back}
+                            typography={cardTypography}
+                            context="study"
+                          />
+                          <FlashcardMediaView
+                            images={currentStudyCard.backImages}
+                            drawing={currentStudyCard.backDrawing}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div className="flex justify-center">
@@ -651,6 +784,20 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
               Add Card
             </button>
 
+            <button
+              type="button"
+              onClick={() => setShowBulkModal(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+            >
+              <FileStack size={14} className="text-emerald-500" />
+              Bulk Add
+            </button>
+
+            <DeckTypographyPopover
+              style={deckStyle}
+              onChange={handleChangeDeckStyle}
+            />
+
             {cards.length > 0 && (
               <button
                 type="button"
@@ -743,86 +890,123 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
             }}
             className="mt-6 rounded-xl border p-4 shadow-sm"
           >
-            <div className="mb-3 flex items-center justify-between">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3
                 className="text-[14px] font-semibold"
                 style={{ color: "var(--komra-text-primary)" }}
               >
                 {editingCardId ? "Edit Flashcard" : "Create New Flashcard"}
               </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowComposer(false);
-                  setEditingCardId(null);
-                }}
-                className="text-[12px] text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
-              >
-                Close
-              </button>
-            </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label
-                  className="mb-1 block text-[11.5px] font-medium"
-                  style={{ color: "var(--komra-text-secondary)" }}
-                >
-                  Front (Prompt)
-                </label>
-                <textarea
-                  rows={3}
-                  autoFocus
-                  required
-                  value={frontDraft}
-                  onChange={(e) => setFrontDraft(e.target.value)}
-                  placeholder="Enter question or concept..."
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                      void saveCardForm(e);
-                    }
-                  }}
-                  style={{
-                    backgroundColor: "var(--komra-bg-primary)",
-                    borderColor: "var(--komra-border)",
-                  }}
-                  className="w-full rounded-lg border p-2.5 text-[13px] text-[var(--komra-text-primary)] outline-none focus:border-[var(--komra-accent)]"
-                />
-              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Per-card optional font/size override */}
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--komra-border)] px-2 py-1 text-[11px]">
+                  <span style={{ color: "var(--komra-text-muted)" }}>
+                    Card style:
+                  </span>
+                  <select
+                    aria-label="Card font override"
+                    value={cardStyleOverride?.fontFamily ?? ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setCardStyleOverride((prev) => {
+                        const next = { ...(prev ?? {}) };
+                        if (!v) delete next.fontFamily;
+                        else next.fontFamily = v as DeckTypographyStyle["fontFamily"];
+                        return Object.keys(next).length > 0 ? next : undefined;
+                      });
+                    }}
+                    className="bg-transparent font-medium text-[var(--komra-text-primary)] outline-none"
+                  >
+                    <option value="">Deck font</option>
+                    {FONT_FAMILY_OPTIONS.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
+                  <span>·</span>
+                  <select
+                    aria-label="Card size override"
+                    value={cardStyleOverride?.fontSize ?? ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setCardStyleOverride((prev) => {
+                        const next = { ...(prev ?? {}) };
+                        if (!v) delete next.fontSize;
+                        else next.fontSize = v as DeckTypographyStyle["fontSize"];
+                        return Object.keys(next).length > 0 ? next : undefined;
+                      });
+                    }}
+                    className="bg-transparent font-medium text-[var(--komra-text-primary)] outline-none"
+                  >
+                    <option value="">Deck size</option>
+                    {TEXT_SIZE_OPTIONS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        Size {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label
-                  className="mb-1 block text-[11.5px] font-medium"
-                  style={{ color: "var(--komra-text-secondary)" }}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowComposer(false);
+                    setEditingCardId(null);
+                  }}
+                  className="text-[12px] text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
                 >
-                  Back (Answer)
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={backDraft}
-                  onChange={(e) => setBackDraft(e.target.value)}
-                  placeholder="Enter answer or explanation..."
-                  onKeyDown={(e) => {
-                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                      void saveCardForm(e);
-                    }
-                  }}
-                  style={{
-                    backgroundColor: "var(--komra-bg-primary)",
-                    borderColor: "var(--komra-border)",
-                  }}
-                  className="w-full rounded-lg border p-2.5 text-[13px] text-[var(--komra-text-primary)] outline-none focus:border-[var(--komra-accent)]"
-                />
+                  Close
+                </button>
               </div>
             </div>
+
+            {(() => {
+              const effectiveTypography = resolveDeckTypography(
+                deckStyle,
+                cardStyleOverride,
+              );
+              return (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <FlashcardSideEditor
+                    sideLabel="Front"
+                    subtitle="Prompt"
+                    text={frontDraft}
+                    images={frontImages}
+                    drawing={frontDrawing}
+                    typography={effectiveTypography}
+                    placeholder="Enter question, Markdown, $math$, or paste/draw..."
+                    autoFocus
+                    onTextChange={setFrontDraft}
+                    onImagesChange={setFrontImages}
+                    onDrawingChange={setFrontDrawing}
+                    onQuickSubmit={() => void submitCardForm()}
+                  />
+
+                  <FlashcardSideEditor
+                    sideLabel="Back"
+                    subtitle="Answer"
+                    text={backDraft}
+                    images={backImages}
+                    drawing={backDrawing}
+                    typography={effectiveTypography}
+                    placeholder="Enter answer, Markdown, code, picture, or sketch..."
+                    onTextChange={setBackDraft}
+                    onImagesChange={setBackImages}
+                    onDrawingChange={setBackDrawing}
+                    onQuickSubmit={() => void submitCardForm()}
+                  />
+                </div>
+              );
+            })()}
 
             <div className="mt-3 flex items-center justify-between">
               <span
                 className="text-[11px]"
                 style={{ color: "var(--komra-text-muted)" }}
               >
-                Tip: Press Ctrl/⌘ + Enter to save quickly
+                Supports Markdown, $LaTeX$, pasted images, and Front/Back sketches · Ctrl/⌘ + Enter saves
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -837,7 +1021,8 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
+                  disabled={!canSaveCard}
+                  className="rounded-lg bg-[var(--komra-accent)] px-4 py-1.5 text-[12.5px] font-semibold text-white hover:bg-[var(--komra-accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {editingCardId ? "Save Changes" : "Add Flashcard"}
                 </button>
@@ -903,14 +1088,24 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                   : "Try a different search query."}
               </p>
               {cards.length === 0 && (
-                <button
-                  type="button"
-                  onClick={openAddCard}
-                  className="mt-4 flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
-                >
-                  <Plus size={14} />
-                  Create First Card
-                </button>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={openAddCard}
+                    className="flex items-center gap-1.5 rounded-lg bg-[var(--komra-accent)] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
+                  >
+                    <Plus size={14} />
+                    Create First Card
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBulkModal(true)}
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-4 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                  >
+                    <FileStack size={14} className="text-emerald-500" />
+                    Bulk Create Cards
+                  </button>
+                </div>
               )}
             </div>
           ) : (
@@ -920,6 +1115,10 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                   card.fsrsCard,
                   card.nextReviewDate,
                   nowMs,
+                );
+                const cardTypography = resolveDeckTypography(
+                  deckStyle,
+                  card.cardStyle,
                 );
                 return (
                   <div
@@ -934,32 +1133,50 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
                       <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
                         <div>
                           <div
-                            className="mb-0.5 text-[10.5px] font-semibold tracking-wider uppercase"
+                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
                             style={{ color: "var(--komra-text-muted)" }}
                           >
                             Front
                           </div>
-                          <p
-                            className="whitespace-pre-wrap text-[13.5px] font-medium"
-                            style={{ color: "var(--komra-text-primary)" }}
-                          >
-                            {card.front}
-                          </p>
+                          <div style={{ color: "var(--komra-text-primary)" }}>
+                            <FlashcardMarkdown
+                              content={card.front}
+                              typography={{
+                                ...cardTypography,
+                                textAlign: "left",
+                              }}
+                              context="overview"
+                            />
+                            <FlashcardMediaView
+                              images={card.frontImages}
+                              drawing={card.frontDrawing}
+                              compact
+                            />
+                          </div>
                         </div>
 
                         <div>
                           <div
-                            className="mb-0.5 text-[10.5px] font-semibold tracking-wider uppercase"
+                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
                             style={{ color: "var(--komra-text-muted)" }}
                           >
                             Back
                           </div>
-                          <p
-                            className="whitespace-pre-wrap text-[13px]"
-                            style={{ color: "var(--komra-text-secondary)" }}
-                          >
-                            {card.back}
-                          </p>
+                          <div style={{ color: "var(--komra-text-secondary)" }}>
+                            <FlashcardMarkdown
+                              content={card.back}
+                              typography={{
+                                ...cardTypography,
+                                textAlign: "left",
+                              }}
+                              context="overview"
+                            />
+                            <FlashcardMediaView
+                              images={card.backImages}
+                              drawing={card.backDrawing}
+                              compact
+                            />
+                          </div>
                         </div>
                       </div>
 
@@ -1021,6 +1238,15 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
           )}
         </div>
       </div>
+
+      <BulkCreateCardsModal
+        isOpen={showBulkModal}
+        deckId={deckItem.id}
+        deckTitle={deckItem.title}
+        deckStyle={deckStyle}
+        onClose={() => setShowBulkModal(false)}
+        onCreated={() => setNowMs(Date.now())}
+      />
     </div>
   );
 }
