@@ -252,20 +252,16 @@ export function SidebarTreeItem({
           setIsRenaming(true);
         }}
         style={{
-          paddingLeft: `${8 + depth * 15}px`,
-          backgroundColor: isDragOver
-            ? "var(--komra-accent-soft)"
-            : isSelected
-              ? "var(--komra-bg-active)"
-              : undefined,
+          paddingLeft: `${10 + depth * 14}px`,
+          backgroundColor: isDragOver ? "var(--komra-accent-soft)" : undefined,
         }}
-        className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-md pr-1.5 text-[13px] transition-all ${
+        className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-lg pr-1.5 text-[13px] transition-all ${
           isBeingDragged ? "opacity-45" : ""
         } ${
           isDragOver
             ? "ring-2 ring-[var(--komra-accent)]"
             : isSelected
-              ? "font-medium"
+              ? "komra-nav-active"
               : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
         }`}
       >
@@ -316,7 +312,9 @@ export function SidebarTreeItem({
           />
         ) : (
           <span
-            className="min-w-0 flex-1 truncate pl-1"
+            className={`min-w-0 flex-1 truncate pl-1 ${
+              isSelected ? "font-semibold" : ""
+            }`}
             style={{
               color: isSelected
                 ? "var(--komra-text-primary)"
@@ -345,7 +343,11 @@ export function SidebarTreeItem({
 
         {!isRenaming && (
           <div
-            className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+            className={`flex shrink-0 items-center gap-0.5 transition-opacity ${
+              isSelected
+                ? "opacity-75 group-hover:opacity-100"
+                : "opacity-0 group-hover:opacity-100"
+            }`}
             onClick={(e) => e.stopPropagation()}
           >
             {isFolder && (
@@ -643,7 +645,15 @@ export function SidebarTreeItem({
         )}
 
       {isFolder && isExpanded && (
-        <div role="group">
+        <div role="group" className="relative">
+          <span
+            aria-hidden="true"
+            style={{
+              left: `${17 + depth * 14}px`,
+              backgroundColor: "var(--komra-border)",
+            }}
+            className="pointer-events-none absolute top-0.5 bottom-1.5 w-px"
+          />
           {children.length === 0 ? (
             <div
               style={{

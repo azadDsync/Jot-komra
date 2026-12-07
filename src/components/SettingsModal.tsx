@@ -106,10 +106,10 @@ const UI_STYLE_OPTIONS: {
 }[] = [
   {
     id: "notebook",
-    name: "Notebook",
-    subtitle: "Ivory paper, mint sidebar & tactile tabs",
+    name: "Editorial Paper",
+    subtitle: "Warm ivory paper, stone linen & forest ink",
     badge: "Default",
-    swatches: ["#A8DCC9", "#FFF8E7", "#F4D86C"],
+    swatches: ["#F1EEE6", "#FAF8F2", "#255C4B"],
   },
   {
     id: "studio",
@@ -374,7 +374,7 @@ function SettingsModalInner({
                     className="text-[12px]"
                     style={{ color: "var(--komra-text-muted)" }}
                   >
-                    Switch live between the Notebook UI Kit, Soft Studio, or classic Simple UI
+                    Switch live between Editorial Paper, Soft Studio, or classic Simple UI
                   </div>
                 </div>
 
@@ -391,16 +391,13 @@ function SettingsModalInner({
                             ? "var(--komra-bg-active)"
                             : "var(--komra-bg-primary)",
                           borderColor: active
-                            ? "var(--komra-border-strong)"
+                            ? "var(--komra-accent)"
                             : "var(--komra-border)",
-                          boxShadow:
-                            active && isNotebook
-                              ? "var(--komra-shadow-offset-sm)"
-                              : undefined,
+                          boxShadow: active
+                            ? "0 0 0 1px var(--komra-accent)"
+                            : undefined,
                         }}
-                        className={`flex flex-col items-start rounded-xl p-3 text-left transition-all ${
-                          isNotebook || active ? "border-[1.5px]" : "border"
-                        } hover:border-[var(--komra-accent)]`}
+                        className="flex flex-col items-start rounded-xl border p-3 text-left transition-all hover:border-[var(--komra-accent)]"
                       >
                         <div className="mb-2 flex w-full items-center justify-between">
                           <div className="flex items-center -space-x-1">

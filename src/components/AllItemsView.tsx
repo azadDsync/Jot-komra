@@ -5,9 +5,11 @@ import {
   ArrowRight,
   Bookmark,
   Folder,
+  Layers,
   Palette,
   Plus,
   Search,
+  Sparkles,
   Star,
   Tag,
   Trash2,
@@ -29,7 +31,6 @@ import { CoverBanner } from "./CoverBanner";
 import { CreateItemPopover } from "./CreateItemPopover";
 import { ItemTagsControl } from "./ItemTagsControl";
 import { ItemTypeIcon, itemTypeLabel } from "./ItemTypeIcon";
-import { PixelSparkles, PixelSprout } from "./PixelSprout";
 import { SubjectStylePicker } from "./SubjectStylePicker";
 import { useTheme } from "./ThemeProvider";
 
@@ -103,16 +104,19 @@ function cleanPreviewLines(raw: string | undefined, maxLines = 3): string[] {
     .trim();
   if (!normalized) return [];
 
-  // Split nicely on sentence boundaries or length chunks so cards look readable
   const parts = normalized
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter(Boolean);
 
   if (parts.length >= 2) {
-    return parts.slice(0, maxLines).map((p) => (p.length > 76 ? `${p.slice(0, 73)}…` : p));
+    return parts
+      .slice(0, maxLines)
+      .map((p) => (p.length > 78 ? `${p.slice(0, 75)}…` : p));
   }
-  return [normalized.length > 130 ? `${normalized.slice(0, 127)}…` : normalized];
+  return [
+    normalized.length > 135 ? `${normalized.slice(0, 132)}…` : normalized,
+  ];
 }
 
 function stripCardText(raw: string | undefined): string {
@@ -145,7 +149,7 @@ function extractCanvasNodes(raw: string | undefined, fallbackTitle: string): {
   const branches =
     unique.length > 1
       ? unique.slice(1, 4).map((b) => b.slice(0, 14))
-      : ["Key ideas", "Links", "Review"];
+      : ["Concepts", "Structure", "Links"];
 
   return { root: rootLabel, branches };
 }
@@ -305,20 +309,17 @@ export function AllItemsView({
         {!folderItem && isNotebook && (
           <div className="komra-anim-enter mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <div className="flex items-center gap-2">
-                <h1
-                  className="text-[28px] font-extrabold tracking-tight sm:text-[34px]"
-                  style={{ color: "var(--komra-text-primary)" }}
-                >
-                  My study notebook
-                </h1>
-                <PixelSparkles size={22} className="shrink-0" />
-              </div>
+              <h1
+                className="text-[26px] font-bold tracking-tight sm:text-[30px]"
+                style={{ color: "var(--komra-text-primary)" }}
+              >
+                Study Workspace
+              </h1>
               <p
-                className="mt-0.5 text-[14px]"
+                className="mt-0.5 text-[13.5px]"
                 style={{ color: "var(--komra-text-secondary)" }}
               >
-                A place for ideas to grow.
+                Organized notes, visual canvases, and spaced-repetition decks.
               </p>
             </div>
 
@@ -329,10 +330,10 @@ export function AllItemsView({
                   (e.currentTarget as HTMLButtonElement).getBoundingClientRect(),
                 )
               }
-              className="komra-btn-primary inline-flex h-10 shrink-0 items-center gap-2 self-start rounded-xl px-4 text-[13.5px] font-bold sm:self-auto"
+              className="komra-btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 self-start rounded-lg px-3.5 text-[13px] font-semibold sm:self-auto"
             >
-              <Plus size={16} strokeWidth={2.5} />
-              <span>New item</span>
+              <Plus size={15} />
+              <span>New Item</span>
             </button>
           </div>
         )}
@@ -418,10 +419,10 @@ export function AllItemsView({
                       (e.currentTarget as HTMLButtonElement).getBoundingClientRect(),
                     )
                   }
-                  className="komra-btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-[13px] font-bold"
+                  className="komra-btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-semibold"
                 >
-                  <Plus size={15} strokeWidth={2.4} />
-                  <span>New item</span>
+                  <Plus size={15} />
+                  <span>New Item</span>
                 </button>
               )}
             </div>
@@ -431,15 +432,13 @@ export function AllItemsView({
         {/* Filter Tabs + Search Toolbar */}
         <div
           className={`flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between ${
-            isNotebook
-              ? "border-b-[1.5px] pb-4"
-              : ""
+            isNotebook ? "border-b pb-3.5" : ""
           }`}
           style={{
-            borderColor: isNotebook ? "var(--komra-border-soft)" : undefined,
+            borderColor: isNotebook ? "var(--komra-border)" : undefined,
           }}
         >
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             {TABS.map((t) => {
               const active = tab === t.id;
               return (
@@ -461,7 +460,7 @@ export function AllItemsView({
                   }
                   className={
                     isNotebook
-                      ? `rounded-xl px-3 py-1.5 text-[12.5px] font-semibold ${
+                      ? `rounded-lg px-3 py-1.5 text-[12.5px] font-medium ${
                           active ? "komra-tab-active" : "komra-tab"
                         }`
                       : "rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
@@ -474,9 +473,9 @@ export function AllItemsView({
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="komra-input flex h-9 flex-1 items-center gap-2 rounded-xl px-3 sm:w-56 sm:flex-initial">
+            <div className="komra-input flex h-8.5 flex-1 items-center gap-2 rounded-lg px-2.5 sm:w-56 sm:flex-initial">
               <Search
-                size={14}
+                size={13.5}
                 className="shrink-0 text-[var(--komra-text-muted)]"
               />
               <input
@@ -495,7 +494,7 @@ export function AllItemsView({
                     (e.currentTarget as HTMLButtonElement).getBoundingClientRect(),
                   )
                 }
-                className="komra-btn-primary flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium"
+                className="komra-btn-primary flex h-8.5 shrink-0 items-center gap-1.5 rounded-lg px-3 text-[12.5px] font-medium"
               >
                 <Plus size={14} />
                 New Item
@@ -508,21 +507,7 @@ export function AllItemsView({
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {activeSavedFilter && (
-                <span
-                  style={
-                    isNotebook
-                      ? {
-                          backgroundColor: "var(--komra-lilac)",
-                          color: "var(--komra-text-primary)",
-                        }
-                      : undefined
-                  }
-                  className={
-                    isNotebook
-                      ? "komra-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
-                      : "inline-flex items-center gap-1.5 rounded-full bg-[var(--komra-accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--komra-accent)]"
-                  }
-                >
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--komra-accent-soft)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--komra-accent)]">
                   <Bookmark size={11} />
                   {activeSavedFilter.name}
                   {onClearSavedFilter && (
@@ -555,22 +540,16 @@ export function AllItemsView({
                     }
                     style={{
                       backgroundColor: active
-                        ? isNotebook
-                          ? "var(--komra-lilac)"
-                          : "var(--komra-accent-soft)"
+                        ? "var(--komra-accent-soft)"
                         : "var(--komra-bg-elevated)",
-                      borderColor:
-                        isNotebook || !active
-                          ? "var(--komra-border)"
-                          : "var(--komra-accent)",
-                      color:
-                        isNotebook || !active
-                          ? "var(--komra-text-primary)"
-                          : "var(--komra-accent)",
+                      borderColor: active
+                        ? "var(--komra-accent)"
+                        : "var(--komra-border)",
+                      color: active
+                        ? "var(--komra-accent)"
+                        : "var(--komra-text-secondary)",
                     }}
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11.5px] font-medium transition-colors ${
-                      isNotebook ? "komra-pill" : "border"
-                    }`}
+                    className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11.5px] font-medium transition-colors hover:text-[var(--komra-text-primary)]"
                   >
                     <Tag size={10} />
                     <span>#{tag}</span>
@@ -658,20 +637,13 @@ export function AllItemsView({
         {visibleItems.length === 0 ? (
           <div
             style={{ borderColor: "var(--komra-border)" }}
-            className={`mt-6 flex flex-col items-center justify-center rounded-2xl border py-14 text-center ${
-              isNotebook ? "komra-card" : "border-dashed"
-            }`}
+            className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed py-14 text-center"
           >
-            {isNotebook && (
-              <PixelSprout size={34} withSoil withSparkle className="mb-3" />
-            )}
             <p
-              className="text-[15px] font-bold"
+              className="text-[14.5px] font-semibold"
               style={{ color: "var(--komra-text-primary)" }}
             >
-              {folderItem
-                ? "This folder is empty"
-                : "No matching items yet."}
+              {folderItem ? "This folder is empty" : "No matching items yet"}
             </p>
             <p
               className="mt-1 max-w-sm text-[12.5px]"
@@ -687,110 +659,97 @@ export function AllItemsView({
                   (e.currentTarget as HTMLButtonElement).getBoundingClientRect(),
                 )
               }
-              className="komra-btn-primary mt-4 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-bold"
+              className="komra-btn-primary mt-4 inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-[13px] font-semibold"
             >
-              <Plus size={14} strokeWidth={2.5} />
-              Create item
+              <Plus size={14} />
+              Create Item
             </button>
           </div>
         ) : isNotebook ? (
-          /* NOTEBOOK UI: Folder-Tab Cards + Rich Visual Preview Grid + Review Banner */
+          /* EDITORIAL PAPER UI: Crisp Folder Cards + Paper Preview Cards + Review Strip */
           <div className="komra-anim-enter mt-5 space-y-6">
             {visibleFolders.length > 0 && (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleFolders.map((folder, idx) => {
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                {visibleFolders.map((folder) => {
                   const descendants = descendantCountMap.get(folder.id) ?? 0;
                   const subfolders = subfolderCountMap.get(folder.id) ?? 0;
-                  const tabColors = [
-                    "var(--komra-lilac)",
-                    "var(--komra-mint)",
-                    "var(--komra-butter)",
-                  ];
-                  const tabColor = folder.color
+                  const customColor = folder.color
                     ? resolveSubjectColor(folder.color).hex
-                    : tabColors[idx % tabColors.length];
+                    : null;
 
                   return (
                     <div
                       key={folder.id}
                       onClick={() => onSelectItem(folder.id)}
-                      className="group cursor-pointer select-none"
+                      className="group komra-card komra-card-interactive flex cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 select-none"
                     >
-                      {/* Protruding Top Folder Tab Ear */}
-                      <div
-                        style={{
-                          backgroundColor: tabColor,
-                          borderColor: "var(--komra-border)",
-                        }}
-                        className="ml-3 h-2.5 w-24 rounded-t-lg border-[1.5px] border-b-0"
-                      />
-                      <div className="komra-card komra-card-interactive flex items-center justify-between gap-3 rounded-2xl rounded-tl-md px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                          <div
-                            style={{
-                              backgroundColor: "var(--komra-butter)",
-                              borderColor: "var(--komra-border)",
-                            }}
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-[1.5px]"
-                          >
-                            <Folder
-                              size={18}
-                              style={{ color: "#3D302B" }}
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div
-                              className="truncate text-[14.5px] font-bold"
-                              style={{ color: "var(--komra-text-primary)" }}
-                            >
-                              {folder.title}
-                            </div>
-                            <div
-                              className="text-[11.5px] font-medium"
-                              style={{ color: "var(--komra-text-muted)" }}
-                            >
-                              {subfolders > 0
-                                ? `${subfolders} ${subfolders === 1 ? "folder" : "folders"} · `
-                                : ""}
-                              {descendants}{" "}
-                              {descendants === 1 ? "item" : "items"}
-                            </div>
-                          </div>
-                        </div>
-
+                      <div className="flex min-w-0 items-center gap-3">
                         <div
-                          className="flex shrink-0 items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            backgroundColor: customColor
+                              ? `${customColor}1c`
+                              : "var(--komra-bg-secondary)",
+                            borderColor: "var(--komra-border)",
+                          }}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
                         >
-                          <button
-                            type="button"
-                            onClick={() => onToggleFavorite(folder.id)}
-                            title={
-                              folder.isFavorite
-                                ? "Remove from Favorites"
-                                : "Add to Favorites"
-                            }
-                            className={`flex h-7 w-7 items-center justify-center rounded-lg transition-opacity ${
-                              folder.isFavorite
-                                ? "opacity-100"
-                                : "opacity-0 group-hover:opacity-100"
-                            }`}
-                          >
-                            <Star
-                              size={14}
-                              style={{ color: "var(--komra-text-primary)" }}
-                              fill={folder.isFavorite ? "#F4D86C" : "none"}
-                            />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onDeleteItem(folder.id, descendants)}
-                            title="Delete folder"
-                            className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
-                          >
-                            <Trash2 size={14} />
-                          </button>
+                          <Folder
+                            size={17}
+                            style={{
+                              color: customColor || "var(--komra-accent)",
+                            }}
+                          />
                         </div>
+                        <div className="min-w-0">
+                          <div
+                            className="truncate text-[14px] font-semibold"
+                            style={{ color: "var(--komra-text-primary)" }}
+                          >
+                            {folder.title}
+                          </div>
+                          <div
+                            className="text-[11.5px]"
+                            style={{ color: "var(--komra-text-muted)" }}
+                          >
+                            {subfolders > 0
+                              ? `${subfolders} ${subfolders === 1 ? "folder" : "folders"} · `
+                              : ""}
+                            {descendants} {descendants === 1 ? "item" : "items"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div
+                        className="flex shrink-0 items-center gap-1"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onToggleFavorite(folder.id)}
+                          title={
+                            folder.isFavorite
+                              ? "Remove from Favorites"
+                              : "Add to Favorites"
+                          }
+                          className={`flex h-7 w-7 items-center justify-center rounded-md transition-opacity ${
+                            folder.isFavorite
+                              ? "text-amber-500 opacity-100"
+                              : "text-[var(--komra-text-muted)] opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          <Star
+                            size={14}
+                            fill={folder.isFavorite ? "currentColor" : "none"}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteItem(folder.id, descendants)}
+                          title="Delete folder"
+                          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     </div>
                   );
@@ -798,7 +757,7 @@ export function AllItemsView({
               </div>
             )}
 
-            {/* Rich Content Preview Cards */}
+            {/* Rich Paper Content Preview Cards */}
             {visibleContent.length > 0 && (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {visibleContent.map((item) => {
@@ -821,24 +780,25 @@ export function AllItemsView({
                       <div
                         key={item.id}
                         onClick={() => onSelectItem(item.id)}
-                        className="group komra-card komra-card-interactive flex cursor-pointer flex-col justify-between rounded-2xl p-4"
+                        className="group komra-card komra-card-interactive flex cursor-pointer flex-col justify-between rounded-xl p-4"
                       >
-                        {/* Stacked Physical Index Card Preview */}
+                        {/* Physical Stacked Index Card Preview */}
                         <div
                           style={{
                             backgroundColor: "var(--komra-bg-primary)",
                             borderColor: "var(--komra-border)",
                           }}
-                          className="komra-index-stack komra-paper-ruled relative mb-4 flex min-h-[158px] flex-col justify-between rounded-xl border-[1.5px] p-3.5"
+                          className="komra-index-stack komra-paper-ruled relative mb-4 flex min-h-[154px] flex-col justify-between rounded-xl border p-3.5"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span
                               style={{
                                 backgroundColor: "var(--komra-lilac)",
-                                color: "var(--komra-text-primary)",
+                                color: "var(--komra-text-secondary)",
                               }}
-                              className="komra-pill rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide"
+                              className="komra-pill inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider"
                             >
+                              <Layers size={10} />
                               {categoryLabel}
                             </span>
 
@@ -856,14 +816,13 @@ export function AllItemsView({
                                 }
                                 className={`flex h-6 w-6 items-center justify-center rounded ${
                                   item.isFavorite
-                                    ? "opacity-100"
-                                    : "opacity-0 group-hover:opacity-100"
+                                    ? "text-amber-500 opacity-100"
+                                    : "text-[var(--komra-text-muted)] opacity-0 group-hover:opacity-100"
                                 }`}
                               >
                                 <Star
-                                  size={14}
-                                  style={{ color: "var(--komra-text-primary)" }}
-                                  fill={item.isFavorite ? "#F4D86C" : "none"}
+                                  size={13.5}
+                                  fill={item.isFavorite ? "currentColor" : "none"}
                                 />
                               </button>
                               <button
@@ -878,21 +837,25 @@ export function AllItemsView({
                           </div>
 
                           <div
-                            className="my-2 line-clamp-3 text-center text-[15px] font-bold leading-snug"
+                            className="my-2 line-clamp-3 text-center text-[14.5px] font-semibold leading-snug"
                             style={{ color: "var(--komra-text-primary)" }}
                           >
                             {previewPrompt}
                           </div>
 
-                          <div className="flex justify-end">
-                            <PixelSprout size={18} />
+                          <div
+                            className="flex items-center justify-between text-[10.5px]"
+                            style={{ color: "var(--komra-text-muted)" }}
+                          >
+                            <span>Flashcard Deck</span>
+                            <span>{deckCards.length} cards</span>
                           </div>
                         </div>
 
                         {/* Deck Card Footer */}
                         <div>
                           <div
-                            className="truncate text-[14.5px] font-bold"
+                            className="truncate text-[14px] font-semibold"
                             style={{ color: "var(--komra-text-primary)" }}
                           >
                             {item.title}
@@ -904,20 +867,14 @@ export function AllItemsView({
                                 {deckCards.length === 1 ? "card" : "cards"}
                               </span>
                               {dueCount > 0 && (
-                                <span
-                                  style={{
-                                    backgroundColor: "var(--komra-coral)",
-                                    color: "var(--komra-text-primary)",
-                                  }}
-                                  className="komra-pill rounded-full px-2 py-0.5 text-[10.5px] font-bold"
-                                >
+                                <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
                                   {dueCount} due
                                 </span>
                               )}
                             </div>
 
-                            <span className="komra-btn-primary inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11.5px] font-bold">
-                              <span>Study cards</span>
+                            <span className="komra-btn-primary inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11.5px] font-semibold">
+                              <span>Study</span>
                               <ArrowRight size={12} />
                             </span>
                           </div>
@@ -936,15 +893,15 @@ export function AllItemsView({
                       <div
                         key={item.id}
                         onClick={() => onSelectItem(item.id)}
-                        className="group komra-card komra-card-interactive komra-paper-grid flex min-h-[248px] cursor-pointer flex-col justify-between rounded-2xl p-4"
+                        className="group komra-card komra-card-interactive komra-paper-grid flex min-h-[244px] cursor-pointer flex-col justify-between rounded-xl p-4"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span
                             style={{
                               backgroundColor: "var(--komra-mint)",
-                              color: "var(--komra-text-primary)",
+                              color: "var(--komra-text-secondary)",
                             }}
-                            className="komra-pill rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
+                            className="komra-pill rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
                           >
                             Canvas
                           </span>
@@ -961,19 +918,22 @@ export function AllItemsView({
                                   ? "Remove from Favorites"
                                   : "Add to Favorites"
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-lg"
+                              className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                                item.isFavorite
+                                  ? "text-amber-500"
+                                  : "text-[var(--komra-text-muted)]"
+                              }`}
                             >
                               <Star
-                                size={15}
-                                style={{ color: "var(--komra-text-primary)" }}
-                                fill={item.isFavorite ? "#F4D86C" : "none"}
+                                size={14}
+                                fill={item.isFavorite ? "currentColor" : "none"}
                               />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteItem(item.id, descendants)}
                               title="Delete canvas"
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
+                              className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -985,25 +945,25 @@ export function AllItemsView({
                           <span
                             style={{
                               backgroundColor: "var(--komra-butter)",
-                              borderColor: "var(--komra-border)",
+                              borderColor: "var(--komra-border-strong)",
                               color: "var(--komra-text-primary)",
                             }}
-                            className="rounded-full border-[1.5px] px-4 py-1 text-[12.5px] font-bold shadow-[1px_2px_0_var(--komra-border)]"
+                            className="rounded-lg border px-3.5 py-1 text-[12px] font-semibold"
                           >
                             {canvasDiagram.root}
                           </span>
                           <svg
-                            width="160"
-                            height="26"
-                            viewBox="0 0 160 26"
+                            width="156"
+                            height="24"
+                            viewBox="0 0 156 24"
                             fill="none"
                             aria-hidden="true"
                             className="shrink-0"
                           >
                             <path
-                              d="M80 0 V12 M80 12 L28 26 M80 12 L80 26 M80 12 L132 26"
-                              stroke="var(--komra-border)"
-                              strokeWidth="1.5"
+                              d="M78 0 V11 M78 11 L26 24 M78 11 L78 24 M78 11 L130 24"
+                              stroke="var(--komra-border-strong)"
+                              strokeWidth="1.2"
                             />
                           </svg>
                           <div className="flex max-w-full flex-wrap justify-center gap-1.5">
@@ -1021,7 +981,7 @@ export function AllItemsView({
                                     borderColor: "var(--komra-border)",
                                     color: "var(--komra-text-primary)",
                                   }}
-                                  className="max-w-[82px] truncate rounded-full border-[1.5px] px-2 py-0.5 text-[10.5px] font-semibold"
+                                  className="max-w-[84px] truncate rounded-md border px-2 py-0.5 text-[10.5px] font-medium"
                                 >
                                   {branch}
                                 </span>
@@ -1031,7 +991,7 @@ export function AllItemsView({
                         </div>
 
                         <div
-                          className="truncate border-t pt-2.5 text-[11.5px] font-medium"
+                          className="truncate border-t pt-2.5 text-[11.5px]"
                           style={{
                             borderColor: "var(--komra-border-soft)",
                             color: "var(--komra-text-muted)",
@@ -1054,7 +1014,7 @@ export function AllItemsView({
                     <div
                       key={item.id}
                       onClick={() => onSelectItem(item.id)}
-                      className={`group komra-card komra-card-interactive flex min-h-[248px] cursor-pointer flex-col justify-between rounded-2xl p-4 ${
+                      className={`group komra-card komra-card-interactive flex min-h-[244px] cursor-pointer flex-col justify-between rounded-xl p-4 ${
                         item.type === "text" ? "komra-paper-ruled-margin" : ""
                       }`}
                     >
@@ -1066,9 +1026,9 @@ export function AllItemsView({
                                 item.type === "pdf"
                                   ? "var(--komra-lilac)"
                                   : "var(--komra-coral)",
-                              color: "var(--komra-text-primary)",
+                              color: "var(--komra-text-secondary)",
                             }}
-                            className="komra-pill rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wider uppercase"
+                            className="komra-pill rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
                           >
                             {item.type === "pdf" ? "PDF" : "Note"}
                           </span>
@@ -1085,19 +1045,22 @@ export function AllItemsView({
                                   ? "Remove from Favorites"
                                   : "Add to Favorites"
                               }
-                              className="flex h-7 w-7 items-center justify-center rounded-lg"
+                              className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                                item.isFavorite
+                                  ? "text-amber-500"
+                                  : "text-[var(--komra-text-muted)]"
+                              }`}
                             >
                               <Star
-                                size={15}
-                                style={{ color: "var(--komra-text-primary)" }}
-                                fill={item.isFavorite ? "#F4D86C" : "none"}
+                                size={14}
+                                fill={item.isFavorite ? "currentColor" : "none"}
                               />
                             </button>
                             <button
                               type="button"
                               onClick={() => onDeleteItem(item.id, descendants)}
                               title="Delete item"
-                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
+                              className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-muted)] opacity-0 transition-opacity hover:text-rose-600 group-hover:opacity-100"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -1105,7 +1068,7 @@ export function AllItemsView({
                         </div>
 
                         <h3
-                          className="mt-3 line-clamp-2 pl-2 text-[17px] font-extrabold leading-snug"
+                          className="mt-3 line-clamp-2 pl-2 text-[16px] font-bold leading-snug"
                           style={{ color: "var(--komra-text-primary)" }}
                         >
                           {item.title}
@@ -1116,20 +1079,13 @@ export function AllItemsView({
                             previewLines.map((line, lineIdx) => (
                               <p
                                 key={lineIdx}
-                                style={{
-                                  backgroundColor:
-                                    lineIdx === 0
-                                      ? "rgba(244, 216, 108, 0.5)"
-                                      : undefined,
-                                  color: "var(--komra-text-primary)",
-                                }}
                                 className={
                                   lineIdx === 0
-                                    ? "inline-block rounded px-1.5 py-0.5 font-semibold"
+                                    ? "line-clamp-2 font-medium text-[var(--komra-text-primary)]"
                                     : "line-clamp-2 text-[var(--komra-text-secondary)]"
                                 }
                               >
-                                {lineIdx > 0 ? `• ${line}` : line}
+                                {line}
                               </p>
                             ))
                           ) : (
@@ -1138,15 +1094,15 @@ export function AllItemsView({
                               style={{ color: "var(--komra-text-muted)" }}
                             >
                               {item.type === "pdf"
-                                ? "Open PDF to read and highlight passages…"
-                                : "Open note to start capturing ideas…"}
+                                ? "Open PDF to read and annotate passages…"
+                                : "Open note to start writing…"}
                             </p>
                           )}
                         </div>
                       </div>
 
                       <div
-                        className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 pl-2 text-[11.5px] font-medium"
+                        className="mt-3 flex items-center justify-between gap-2 border-t pt-2.5 pl-2 text-[11.5px]"
                         style={{
                           borderColor: "var(--komra-border-soft)",
                           color: "var(--komra-text-muted)",
@@ -1170,31 +1126,38 @@ export function AllItemsView({
               </div>
             )}
 
-            {/* Bottom Quick Review Mint Banner */}
+            {/* Refined Quick Review Strip */}
             {!folderItem && totalDueCount > 0 && onSelectReviewView && (
               <div
                 style={{
-                  backgroundColor: "var(--komra-mint)",
+                  backgroundColor: "var(--komra-bg-elevated)",
                   borderColor: "var(--komra-border)",
                 }}
-                className="komra-card flex flex-col items-start justify-between gap-4 rounded-2xl px-5 py-4 sm:flex-row sm:items-center"
+                className="komra-card flex flex-col items-start justify-between gap-4 rounded-xl px-5 py-3.5 sm:flex-row sm:items-center"
               >
-                <div className="flex items-center gap-3.5">
-                  <div className="shrink-0">
-                    <PixelSprout size={30} withSoil withSparkle />
-                  </div>
-                  <div
-                    className="hidden h-7 w-[1.5px] sm:block"
-                    style={{ backgroundColor: "var(--komra-border-soft)" }}
-                  />
+                <div className="flex items-center gap-3">
+                  <span
+                    style={{
+                      backgroundColor: "var(--komra-mint)",
+                      color: "var(--komra-accent)",
+                    }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
+                  >
+                    <Sparkles size={17} />
+                  </span>
                   <div>
                     <div
-                      className="text-[15px] font-bold"
+                      className="text-[14px] font-semibold"
                       style={{ color: "var(--komra-text-primary)" }}
                     >
                       {totalDueCount}{" "}
-                      {totalDueCount === 1 ? "card" : "cards"} ready for a quick
-                      review.
+                      {totalDueCount === 1 ? "card" : "cards"} due for review
+                    </div>
+                    <div
+                      className="text-[12px]"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      Keep recall fresh across all scheduled flashcard decks.
                     </div>
                   </div>
                 </div>
@@ -1202,10 +1165,10 @@ export function AllItemsView({
                 <button
                   type="button"
                   onClick={onSelectReviewView}
-                  className="komra-btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-[13px] font-bold"
+                  className="komra-btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-[12.5px] font-semibold"
                 >
                   <span>Review now</span>
-                  <ArrowRight size={14} />
+                  <ArrowRight size={13.5} />
                 </button>
               </div>
             )}
@@ -1266,8 +1229,7 @@ export function AllItemsView({
                               color: "var(--komra-text-muted)",
                             }}
                           >
-                            {descendants}{" "}
-                            {descendants === 1 ? "item" : "items"}
+                            {descendants} {descendants === 1 ? "item" : "items"}
                           </span>
                         )}
                         {dueCount > 0 && (
@@ -1291,7 +1253,9 @@ export function AllItemsView({
                         {!folderItem && parent && (
                           <span>Inside {parent.title} ·</span>
                         )}
-                        <span>Updated {formatRelativeTime(item.updatedAt, nowTs)}</span>
+                        <span>
+                          Updated {formatRelativeTime(item.updatedAt, nowTs)}
+                        </span>
                       </div>
                     </div>
                   </div>

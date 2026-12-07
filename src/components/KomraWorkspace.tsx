@@ -59,12 +59,8 @@ import { ImportModal } from "./ImportModal";
 import { TemplatesModal } from "./TemplatesModal";
 import { PrintModal } from "./PrintModal";
 import { KomraLoadingScreen, KomraLogo } from "./KomraLogo";
-import { BinderSpine } from "./BinderSpine";
-import { useTheme } from "./ThemeProvider";
 
 export function KomraWorkspace() {
-  const { uiStyle } = useTheme();
-  const isNotebook = uiStyle === "notebook";
   const [booted, setBooted] = useState(false);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
@@ -631,12 +627,8 @@ export function KomraWorkspace() {
       />
 
       <main
-        style={{ borderColor: "var(--komra-border)" }}
-        className={`relative flex h-full min-w-0 flex-1 flex-col overflow-hidden ${
-          isNotebook && !sidebarCollapsed ? "md:border-l-[1.5px]" : ""
-        }`}
+        className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
       >
-        {!sidebarCollapsed && <BinderSpine />}
         <WorkspaceHeader
           workspace={activeWorkspace}
           items={items}

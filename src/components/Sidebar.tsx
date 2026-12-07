@@ -286,47 +286,19 @@ export function Sidebar({
           backgroundColor: "var(--komra-bg-sidebar)",
           borderColor: "var(--komra-border)",
         }}
-        className={`fixed inset-y-0 left-0 z-40 flex h-full max-w-[85vw] shrink-0 flex-col select-none shadow-2xl md:static md:z-auto md:max-w-none md:shadow-none ${
-          isNotebook ? "border-r-[1.5px] md:border-r-0" : "border-r"
-        }`}
+        className="fixed inset-y-0 left-0 z-40 flex h-full max-w-[85vw] shrink-0 flex-col border-r shadow-2xl select-none md:static md:z-auto md:max-w-none md:shadow-none"
       >
-      {/* Top Brand + Workspace Switcher + Collapse Header */}
-      {isNotebook && (
-        <div className="flex items-center justify-between px-3.5 pt-3 pb-1">
-          <button
-            type="button"
-            onClick={onSelectAllView}
-            className="flex items-center gap-2 text-left transition-opacity hover:opacity-90"
-          >
-            <KomraLogo size={26} className="shrink-0" />
-            <span
-              className="text-[20px] font-extrabold tracking-tight"
-              style={{ color: "var(--komra-text-primary)" }}
-            >
-              komra
-            </span>
-          </button>
-        </div>
-      )}
-
-      <div
-        className={`flex items-center justify-between gap-2 px-3 ${
-          isNotebook ? "h-10 pb-1" : "h-12 pt-1"
-        }`}
-      >
+      {/* Top Workspace Switcher + Collapse Header */}
+      <div className="flex h-12 items-center justify-between gap-2 px-3 pt-1">
         <div className="relative min-w-0 flex-1">
           <button
             type="button"
             onClick={() => setWsDropdownOpen((v) => !v)}
-            className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors ${
-              isNotebook
-                ? "komra-input h-8 text-[12.5px]"
-                : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
-            }`}
+            className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
           >
-            {!isNotebook && <KomraLogo size={20} className="shrink-0" />}
+            <KomraLogo size={20} className="shrink-0" />
             <span
-              className="min-w-0 flex-1 truncate text-[13px] font-semibold"
+              className="min-w-0 flex-1 truncate text-[13.5px] font-semibold"
               style={{ color: "var(--komra-text-primary)" }}
             >
               {activeWorkspace?.name ?? "Komra"}
@@ -412,11 +384,7 @@ export function Sidebar({
           title="Collapse sidebar"
           aria-label="Collapse sidebar"
           onClick={onToggleCollapse}
-          className={`flex shrink-0 items-center justify-center transition-colors ${
-            isNotebook
-              ? "komra-btn-secondary h-8 w-8 rounded-lg"
-              : "h-7 w-7 rounded-md text-[var(--komra-text-secondary)] hover:bg-black/[0.06] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
-          }`}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.06] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.08]"
         >
           <PanelLeftClose size={16} />
         </button>
@@ -432,7 +400,7 @@ export function Sidebar({
             type="text"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Search..."
+            placeholder="Quick filter..."
             aria-label="Quick filter workspace items"
             className="min-w-0 flex-1 bg-transparent text-[12.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none"
           />
@@ -450,9 +418,9 @@ export function Sidebar({
               type="button"
               onClick={onOpenCommandSearch}
               title="Open Quick Search (Ctrl+K)"
-              className="komra-pill rounded bg-[var(--komra-bg-secondary)] px-1.5 py-0.2 text-[10px] font-medium text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
+              className="rounded border border-[var(--komra-border)] px-1 py-0.2 text-[10px] font-medium text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
             >
-              {isNotebook ? "Ctrl K" : "⌘K"}
+              ⌘K
             </button>
           )}
         </div>
@@ -469,35 +437,39 @@ export function Sidebar({
           }}
           className="komra-btn-primary flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
         >
-          <Plus size={15} strokeWidth={2.4} />
+          <Plus size={15} strokeWidth={2.1} />
         </button>
       </div>
 
       {/* Primary Workspace Navigation */}
-      <div className="flex flex-col gap-1 px-2 pt-1 pb-2">
+      <div className="flex flex-col gap-0.5 px-2 pt-1 pb-2">
         <button
           type="button"
           onClick={onSelectAllView}
           className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-[13px] transition-all ${
             activeView === "all"
               ? "komra-nav-active"
-              : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+              : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
           }`}
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2 pl-0.5">
             <FolderOpen
               size={15}
-              className="text-[var(--komra-text-primary)] opacity-80"
+              className={
+                activeView === "all"
+                  ? "text-[var(--komra-accent)]"
+                  : "text-[var(--komra-text-secondary)]"
+              }
             />
             <span
-              className={activeView === "all" ? "font-semibold" : "font-medium"}
+              className={activeView === "all" ? "font-semibold" : ""}
               style={{ color: "var(--komra-text-primary)" }}
             >
               All Items
             </span>
           </span>
           <span
-            className="text-[11px] font-medium"
+            className="text-[11px]"
             style={{ color: "var(--komra-text-muted)" }}
           >
             {items.length}
@@ -510,41 +482,27 @@ export function Sidebar({
           className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-[13px] transition-all ${
             activeView === "review"
               ? "komra-nav-active"
-              : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+              : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
           }`}
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2 pl-0.5">
             <CalendarCheck
               size={15}
               className={
-                isNotebook
-                  ? "text-[var(--komra-text-primary)] opacity-80"
+                activeView === "review" || isNotebook
+                  ? "text-[var(--komra-accent)]"
                   : "text-emerald-500"
               }
             />
             <span
-              className={activeView === "review" ? "font-semibold" : "font-medium"}
+              className={activeView === "review" ? "font-semibold" : ""}
               style={{ color: "var(--komra-text-primary)" }}
             >
               Today&apos;s Review
             </span>
           </span>
           {totalDueCount > 0 ? (
-            <span
-              style={
-                isNotebook
-                  ? {
-                      backgroundColor: "var(--komra-coral)",
-                      color: "var(--komra-text-primary)",
-                    }
-                  : undefined
-              }
-              className={
-                isNotebook
-                  ? "komra-pill rounded-full px-2 py-0.2 text-[10.5px] font-bold"
-                  : "rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400"
-              }
-            >
+            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-400">
               {totalDueCount} due
             </span>
           ) : (
@@ -563,41 +521,27 @@ export function Sidebar({
           className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-[13px] transition-all ${
             activeView === "exam"
               ? "komra-nav-active"
-              : "hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+              : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
           }`}
         >
-          <span className="flex items-center gap-2">
+          <span className="flex items-center gap-2 pl-0.5">
             <GraduationCap
               size={15}
               className={
-                isNotebook
-                  ? "text-[var(--komra-text-primary)] opacity-80"
-                  : "text-[var(--komra-accent)]"
+                activeView === "exam"
+                  ? "text-[var(--komra-accent)]"
+                  : "text-[var(--komra-text-secondary)]"
               }
             />
             <span
-              className={activeView === "exam" ? "font-semibold" : "font-medium"}
+              className={activeView === "exam" ? "font-semibold" : ""}
               style={{ color: "var(--komra-text-primary)" }}
             >
               Exam Prep
             </span>
           </span>
           {nextExamCountdown && (
-            <span
-              style={
-                isNotebook
-                  ? {
-                      backgroundColor: "var(--komra-lilac)",
-                      color: "var(--komra-text-primary)",
-                    }
-                  : undefined
-              }
-              className={
-                isNotebook
-                  ? "komra-pill rounded-full px-2 py-0.2 text-[10.5px] font-bold"
-                  : "rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400"
-              }
-            >
+            <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-400">
               {nextExamCountdown}
             </span>
           )}
@@ -631,12 +575,11 @@ export function Sidebar({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectItem(item.id)}
-                      style={{
-                        backgroundColor: selected
-                          ? "var(--komra-bg-active)"
-                          : undefined,
-                      }}
-                      className="flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                      className={`flex w-full flex-col rounded-lg px-2.5 py-1.5 text-left transition-all ${
+                        selected
+                          ? "komra-nav-active"
+                          : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                      }`}
                     >
                       <span className="flex w-full items-center gap-2 text-[13px]">
                         <ItemTypeIcon
@@ -713,12 +656,11 @@ export function Sidebar({
                         <div
                           key={fav.id}
                           onClick={() => onSelectItem(fav.id)}
-                          style={{
-                            backgroundColor: isSelected
-                              ? "var(--komra-bg-active)"
-                              : undefined,
-                          }}
-                          className="group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[12.5px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                          className={`group flex h-7 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[12.5px] transition-all ${
+                            isSelected
+                              ? "komra-nav-active"
+                              : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                          }`}
                         >
                           <ItemTypeIcon
                             type={fav.type}
@@ -776,12 +718,11 @@ export function Sidebar({
                     return (
                       <div
                         key={filter.id}
-                        style={{
-                          backgroundColor: active
-                            ? "var(--komra-bg-active)"
-                            : undefined,
-                        }}
-                        className="group flex h-7 items-center justify-between rounded-md px-2 text-[12.5px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                        className={`group flex h-7 items-center justify-between rounded-lg px-2.5 text-[12.5px] transition-all ${
+                          active
+                            ? "komra-nav-active"
+                            : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                        }`}
                       >
                         <button
                           type="button"
@@ -878,11 +819,7 @@ export function Sidebar({
                     ).getBoundingClientRect();
                     setCreatePopover({ anchorRect: rect, parentItem: null });
                   }}
-                  className={
-                    isNotebook
-                      ? "komra-btn-secondary flex h-6 w-6 items-center justify-center rounded-md"
-                      : "flex h-5 w-5 items-center justify-center rounded text-[var(--komra-text-muted)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/10"
-                  }
+                  className="flex h-5 w-5 items-center justify-center rounded text-[var(--komra-text-muted)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/10"
                 >
                   <Plus size={13} />
                 </button>
@@ -973,13 +910,11 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={onSelectTrashView}
-                    style={{
-                      backgroundColor:
-                        activeView === "trash"
-                          ? "var(--komra-bg-active)"
-                          : undefined,
-                    }}
-                    className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                    className={`flex h-8 w-full items-center justify-between rounded-lg px-2.5 text-[13px] transition-all ${
+                      activeView === "trash"
+                        ? "komra-nav-active"
+                        : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+                    }`}
                   >
                     <span className="flex items-center gap-2">
                       <Trash2
@@ -1042,8 +977,8 @@ export function Sidebar({
 
       {/* Bottom Settings & Offline Status */}
       <div
-        className="border-t px-2 pt-2 pb-2"
-        style={{ borderColor: "var(--komra-border-soft)" }}
+        className="border-t px-2 pt-1.5 pb-1"
+        style={{ borderColor: "var(--komra-border)" }}
       >
         <button
           type="button"
@@ -1053,82 +988,37 @@ export function Sidebar({
               ? "Backup recommended — export JSON in Settings"
               : "Settings & Backup"
           }
-          className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-[13px] font-medium transition-colors hover:bg-black/[0.05] dark:hover:bg-white/[0.06]"
+          className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
         >
           <span className="flex items-center gap-2">
-            <Settings
-              size={15}
-              className={
-                isNotebook
-                  ? "text-[var(--komra-text-primary)] opacity-80"
-                  : "text-[var(--komra-text-secondary)]"
-              }
-            />
+            <Settings size={15} className="text-[var(--komra-text-secondary)]" />
             <span style={{ color: "var(--komra-text-primary)" }}>Settings</span>
           </span>
           {backupRecommended && (
-            <span
-              style={
-                isNotebook
-                  ? {
-                      backgroundColor: "var(--komra-butter)",
-                      color: "var(--komra-text-primary)",
-                    }
-                  : undefined
-              }
-              className={
-                isNotebook
-                  ? "komra-pill rounded-full px-1.5 py-0.2 text-[10px] font-bold"
-                  : "flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-medium text-amber-600 dark:text-amber-400"
-              }
-            >
+            <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.2 text-[10px] font-medium text-amber-700 dark:text-amber-400">
               Backup
             </span>
           )}
         </button>
+      </div>
 
-        {/* Saved On Device Status Pill */}
-        <div className="mt-2 px-0.5">
-          {isNotebook ? (
-            <div
-              className="komra-pill flex items-center gap-2 rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold"
-              style={{
-                backgroundColor: "var(--komra-bg-elevated)",
-                color: "var(--komra-text-primary)",
-              }}
-            >
-              <span
-                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--komra-border)] text-[10px]"
-                style={{
-                  backgroundColor: isOnline
-                    ? "#68C973"
-                    : "var(--komra-butter)",
-                  color: "#3D302B",
-                }}
-              >
-                <Check size={10} strokeWidth={3} />
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {isOnline ? "Saved on this device" : "Offline · Saved locally"}
-              </span>
-            </div>
-          ) : (
-            <div
-              className="flex items-center justify-between px-1.5 pt-1 text-[11px]"
-              style={{ color: "var(--komra-text-muted)" }}
-            >
-              <span className="flex items-center gap-1.5">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    isOnline ? "bg-emerald-500" : "bg-amber-500"
-                  }`}
-                />
-                {isOnline ? "Offline-first · IndexedDB" : "Offline mode · Local"}
-              </span>
-              <span className="font-mono text-[10px]">Komra</span>
-            </div>
-          )}
-        </div>
+      {/* Subtle Offline-First Footer */}
+      <div
+        className="flex items-center justify-between border-t px-3 py-2 text-[11px]"
+        style={{
+          borderColor: "var(--komra-border)",
+          color: "var(--komra-text-muted)",
+        }}
+      >
+        <span className="flex items-center gap-1.5">
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              isOnline ? "bg-emerald-500" : "bg-amber-500"
+            }`}
+          />
+          {isOnline ? "Saved on this device · IndexedDB" : "Offline mode · Local"}
+        </span>
+        <span className="font-mono text-[10px]">Komra</span>
       </div>
 
       {/* 4-Choice Creation Popover (Folder, Text Note, Canvas Note, Flashcard Deck) */}

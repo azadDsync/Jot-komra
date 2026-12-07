@@ -23,7 +23,6 @@ import { reviewFlashcard } from "@/lib/workspace-actions";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
 import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
 import { ImageOcclusionView } from "./ImageOcclusionView";
-import { PixelSprout } from "../PixelSprout";
 import { useTheme } from "../ThemeProvider";
 
 export const RATING_BUTTONS: {
@@ -47,7 +46,7 @@ export const RATING_BUTTONS: {
     shortcut: "2",
     className:
       "border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400",
-    notebookClass: "komra-btn-primary",
+    notebookClass: "komra-btn-butter",
   },
   {
     rating: "good",
@@ -283,11 +282,11 @@ export function FlashcardStudySession({
                   backgroundColor: "var(--komra-bg-elevated)",
                   color: "var(--komra-text-primary)",
                 }}
-                className="komra-pill rounded-lg px-2.5 py-1 text-[12px] font-bold"
+                className="komra-pill rounded-md px-2.5 py-0.5 text-[12px] font-semibold"
               >
                 {currentStudyCard
                   ? `Card ${sessionIndex + 1} of ${total}`
-                  : `Done (${uniqueTotal})`}
+                  : `Completed (${uniqueTotal})`}
               </span>
               <div className="flex items-center gap-1" aria-hidden="true">
                 {Array.from({ length: Math.min(Math.max(total, 1), 14) }).map(
@@ -300,11 +299,13 @@ export function FlashcardStudySession({
                         key={segIdx}
                         style={{
                           backgroundColor: filled
-                            ? "var(--komra-mint)"
+                            ? "var(--komra-accent)"
                             : "var(--komra-bg-elevated)",
-                          borderColor: "var(--komra-border)",
+                          borderColor: filled
+                            ? "var(--komra-accent)"
+                            : "var(--komra-border)",
                         }}
-                        className="h-3.5 w-3.5 rounded-[4px] border-[1.5px] transition-colors"
+                        className="h-2.5 w-2.5 rounded-[3px] border transition-colors"
                       />
                     );
                   },
@@ -312,11 +313,8 @@ export function FlashcardStudySession({
               </div>
             </div>
             <span
-              style={{
-                backgroundColor: "var(--komra-butter)",
-                color: "var(--komra-text-primary)",
-              }}
-              className="komra-pill rounded-lg px-2.5 py-0.5 text-[11.5px] font-bold"
+              style={{ color: "var(--komra-text-muted)" }}
+              className="text-[12px] font-medium"
             >
               {progressPct}% complete
             </span>
@@ -366,14 +364,14 @@ export function FlashcardStudySession({
                             backgroundColor: isFlipped
                               ? "var(--komra-mint)"
                               : "var(--komra-lilac)",
-                            color: "var(--komra-text-primary)",
+                            color: "var(--komra-text-secondary)",
                           }
                         : {
                             backgroundColor: "var(--komra-bg-secondary)",
                             color: "var(--komra-text-secondary)",
                           }
                     }
-                    className={`rounded-full px-2.5 py-0.5 font-bold ${
+                    className={`rounded-md px-2 py-0.5 font-semibold ${
                       isNotebook ? "komra-pill tracking-wide uppercase text-[10px]" : ""
                     }`}
                   >
@@ -386,28 +384,20 @@ export function FlashcardStudySession({
                         e.stopPropagation();
                         onNavigateToItem?.(currentDeck.id);
                       }}
-                      className={
-                        isNotebook
-                          ? "komra-btn-lilac flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold"
-                          : "flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
-                      }
+                      className="flex items-center gap-1 rounded-md bg-[var(--komra-accent-soft)] px-2 py-0.5 font-medium text-[var(--komra-accent)] transition-opacity hover:opacity-85"
                     >
                       <Layers size={11} />
                       {currentDeck.title}
                     </button>
                   )}
                   {isCurrentRequeued && (
-                    <span className="komra-pill rounded-full bg-[var(--komra-butter)] px-2 py-0.5 font-semibold text-[var(--komra-text-primary)]">
+                    <span className="rounded-md bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-700 dark:text-amber-400">
                       Re-queued
                     </span>
                   )}
                 </div>
                 <span
-                  className={
-                    isNotebook
-                      ? "komra-pill rounded-md bg-[var(--komra-bg-primary)] px-2 py-0.5 font-mono text-[10.5px] font-semibold"
-                      : ""
-                  }
+                  className={isNotebook ? "font-mono text-[10.5px]" : ""}
                   style={{ color: "var(--komra-text-muted)" }}
                 >
                   {isNotebook
@@ -513,32 +503,21 @@ export function FlashcardStudySession({
                       e.stopPropagation();
                       setIsFlipped(true);
                     }}
-                    className="komra-btn-primary inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-[13.5px] font-bold"
+                    className="komra-btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-[13.5px] font-semibold"
                   >
-                    <RotateCcw size={14} />
-                    <span>{isNotebook ? "Turn card" : "Show Answer"}</span>
-                    <span
-                      style={{
-                        backgroundColor: isNotebook
-                          ? "rgba(61,48,43,0.12)"
-                          : "rgba(255,255,255,0.22)",
-                      }}
-                      className="rounded px-1.5 py-0.5 text-[11px]"
-                    >
+                    <span>Show Answer</span>
+                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-medium">
                       Space
                     </span>
                   </button>
                 ) : (
                   <>
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span
-                        className="mx-auto text-[11.5px]"
-                        style={{ color: "var(--komra-text-muted)" }}
-                      >
-                        Rate how well you recalled this card (keys 1–4)
-                      </span>
-                      {isNotebook && <PixelSprout size={18} className="shrink-0" />}
-                    </div>
+                    <span
+                      className="text-[11.5px]"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      Rate how well you recalled this card (keys 1–4)
+                    </span>
                     {currentSourceItem && !currentSourceItem.trashedAt && (
                       <button
                         type="button"
@@ -565,11 +544,11 @@ export function FlashcardStudySession({
                     key={btn.rating}
                     type="button"
                     onClick={() => void handleRateCard(btn.rating)}
-                    className={`flex flex-col items-center justify-center rounded-xl px-3 py-3 transition-all ${
+                    className={`flex flex-col items-center justify-center rounded-xl px-3 py-2.5 transition-all ${
                       isNotebook ? btn.notebookClass : `border ${btn.className}`
                     }`}
                   >
-                    <span className="flex items-center gap-1.5 text-[14px] font-bold">
+                    <span className="flex items-center gap-1.5 text-[13.5px] font-semibold">
                       {btn.label}
                       <span className="rounded bg-black/10 px-1.5 py-0.2 text-[10px] dark:bg-white/10">
                         {btn.shortcut}
@@ -585,27 +564,21 @@ export function FlashcardStudySession({
           </div>
         ) : (
           <div className="komra-card komra-complete-card mx-auto my-auto flex w-full max-w-[520px] flex-col items-center rounded-2xl p-8 text-center">
-            {isNotebook ? (
-              <div className="komra-complete-badge mb-4">
-                <PixelSprout size={40} withSoil withSparkle />
-              </div>
-            ) : (
-              <div className="komra-complete-badge mb-4 flex h-13 w-13 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path className="komra-complete-path" d="M5 12.5l4.5 4.5L19 7" />
-                </svg>
-              </div>
-            )}
+            <div className="komra-complete-badge mb-4 flex h-13 w-13 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <svg
+                width="26"
+                height="26"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path className="komra-complete-path" d="M5 12.5l4.5 4.5L19 7" />
+              </svg>
+            </div>
             <h2
               className="text-[20px] font-bold"
               style={{ color: "var(--komra-text-primary)" }}
