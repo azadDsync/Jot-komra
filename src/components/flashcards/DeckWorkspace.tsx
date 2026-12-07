@@ -12,6 +12,7 @@ import {
   Layers,
   Play,
   Plus,
+  Printer,
   RotateCcw,
   Search,
   Sparkles,
@@ -55,6 +56,7 @@ import { FlashcardSideEditor } from "./FlashcardSideEditor";
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
   onRenameDeck: (id: string, title: string) => void;
+  onPrintDeck?: () => void;
 }
 
 const RATING_BUTTONS: {
@@ -106,7 +108,11 @@ function formatNextDueLabel(nextReviewDate: number, nowMs: number): string {
   return new Date(nextReviewDate).toLocaleDateString();
 }
 
-export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
+export function DeckWorkspace({
+  deckItem,
+  onRenameDeck,
+  onPrintDeck,
+}: DeckWorkspaceProps) {
   const rawCards = useLiveQuery(
     () => db.flashcards.where("deckId").equals(deckItem.id).toArray(),
     [deckItem.id],
@@ -799,14 +805,28 @@ export function DeckWorkspace({ deckItem, onRenameDeck }: DeckWorkspaceProps) {
             />
 
             {cards.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void exportDeckAsCsv(deckItem)}
-                className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
-              >
-                <Download size={14} />
-                Export CSV
-              </button>
+              <>
+                {onPrintDeck && (
+                  <button
+                    type="button"
+                    onClick={onPrintDeck}
+                    title="Print flashcards with cutting guides"
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                  >
+                    <Printer size={14} className="text-[var(--komra-accent)]" />
+                    Print Cards
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void exportDeckAsCsv(deckItem)}
+                  className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3.5 py-2 text-[13px] font-medium text-[var(--komra-text-primary)] transition-colors hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                >
+                  <Download size={14} />
+                  Export CSV
+                </button>
+              </>
             )}
           </div>
         </div>

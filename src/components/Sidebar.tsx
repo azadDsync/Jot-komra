@@ -80,6 +80,7 @@ interface SidebarProps {
   onToggleFavorite: (id: string) => void;
   onRenameItem: (id: string, title: string) => void;
   onDuplicateItem: (id: string) => void;
+  onPrintItem: (item: WorkspaceItem) => void;
   onDeleteItem: (id: string, descendantCount: number) => void;
 }
 
@@ -114,6 +115,7 @@ export function Sidebar({
   onToggleFavorite,
   onRenameItem,
   onDuplicateItem,
+  onPrintItem,
   onDeleteItem,
 }: SidebarProps) {
   const [filterQuery, setFilterQuery] = useState("");
@@ -761,6 +763,7 @@ export function Sidebar({
                         onToggleFavorite={onToggleFavorite}
                         onRename={onRenameItem}
                         onDuplicate={onDuplicateItem}
+                        onPrint={onPrintItem}
                         onDelete={onDeleteItem}
                       />
                     ))

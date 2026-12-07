@@ -11,6 +11,7 @@ import {
   PanelLeftOpen,
   PenTool,
   Plus,
+  Printer,
   Settings,
   Star,
   Sun,
@@ -43,6 +44,7 @@ interface WorkspaceHeaderProps {
   onToggleFavorite: (id: string) => void;
   onChangeEditorMode: (id: string, mode: TextEditorMode) => void;
   onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
+  onPrintItem: (item: WorkspaceItem) => void;
   onOpenSettings: () => void;
 }
 
@@ -70,6 +72,7 @@ export function WorkspaceHeader({
   onToggleFavorite,
   onChangeEditorMode,
   onCreateItem,
+  onPrintItem,
   onOpenSettings,
 }: WorkspaceHeaderProps) {
   const { resolvedTheme, toggleTheme } = useTheme();
@@ -347,7 +350,19 @@ export function WorkspaceHeader({
         )}
 
         {activeView === "item" && activeItem && exportOptions.length > 0 && (
-          <div ref={exportMenuRef} className="relative">
+          <>
+            <button
+              type="button"
+              title="Print / Save PDF (Ctrl+P)"
+              aria-label="Print current item"
+              onClick={() => onPrintItem(activeItem)}
+              className="flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/[0.05] hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.07]"
+            >
+              <Printer size={14} />
+              <span className="hidden md:inline">Print</span>
+            </button>
+
+            <div ref={exportMenuRef} className="relative">
             <button
               type="button"
               title="Export current item"
@@ -388,7 +403,8 @@ export function WorkspaceHeader({
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          </>
         )}
 
         <button

@@ -235,3 +235,139 @@ body {
   border-top: 1px solid var(--komra-border-strong);
   margin: 0.75em 0;
 }
+
+/* Printable sheet isolation & crisp paper defaults */
+.komra-print-sheet {
+  --komra-bg-primary: #ffffff;
+  --komra-bg-secondary: #f4f4f6;
+  --komra-bg-elevated: #ffffff;
+  --komra-border: rgba(0, 0, 0, 0.14);
+  --komra-border-strong: rgba(0, 0, 0, 0.24);
+  --komra-text-primary: #111827;
+  --komra-text-secondary: #374151;
+  --komra-text-muted: #6b7280;
+  --komra-accent: #1e96eb;
+  --komra-accent-soft: rgba(30, 150, 235, 0.08);
+  background: #ffffff;
+  color: #111827;
+  color-scheme: light;
+}
+
+.komra-print-doc h1 {
+  font-size: 1.55em;
+  font-weight: 700;
+  margin: 0.75em 0 0.35em;
+}
+
+.komra-print-doc h2 {
+  font-size: 1.3em;
+  font-weight: 700;
+  margin: 0.7em 0 0.3em;
+}
+
+.komra-print-doc h3 {
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 0.55em 0 0.25em;
+}
+
+.komra-print-doc p {
+  margin: 0.45em 0;
+  line-height: 1.6;
+}
+
+.komra-print-doc ul,
+.komra-print-doc ol {
+  margin: 0.45em 0;
+  padding-left: 1.5em;
+}
+
+.komra-print-doc ul {
+  list-style-type: disc;
+}
+
+.komra-print-doc ol {
+  list-style-type: decimal;
+}
+
+.komra-print-doc blockquote {
+  margin: 0.6em 0;
+  padding: 0.35em 0.85em;
+  border-left: 3px solid #1e96eb;
+  background: #f0f9ff;
+}
+
+.komra-print-doc pre {
+  margin: 0.6em 0;
+  padding: 0.75em;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  overflow-x: auto;
+  font-size: 0.88em;
+}
+
+.komra-print-doc code {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.komra-print-doc table {
+  width: 100%;
+  margin: 0.65em 0;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.komra-print-doc th,
+.komra-print-doc td {
+  border: 1px solid #d1d5db;
+  padding: 6px 8px;
+  text-align: left;
+}
+
+.komra-print-doc th {
+  background: #f3f4f6;
+  font-weight: 600;
+}
+
+.komra-print-doc img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  break-inside: avoid;
+}
+
+#komra-print-root {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body > *:not(#komra-print-root) {
+    display: none !important;
+  }
+
+  #komra-print-root {
+    display: block !important;
+  }
+
+  .komra-print-page-break {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .komra-print-page-break:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

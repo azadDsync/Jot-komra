@@ -379,6 +379,7 @@ function SettingsModalInner({
                 {[
                   ["Quick Search Palette", "Ctrl / ⌘ + K"],
                   ["Toggle Left Sidebar", "Ctrl / ⌘ + \\"],
+                  ["Print / Save PDF", "Ctrl / ⌘ + P"],
                   ["BlockNote Slash Commands", "/"],
                   ["Study Mode: Reveal Answer", "Space or Enter"],
                   [

@@ -43,6 +43,7 @@ import { SettingsModal } from "./SettingsModal";
 import { CommandSearchModal } from "./CommandSearchModal";
 import { ImportModal } from "./ImportModal";
 import { TemplatesModal } from "./TemplatesModal";
+import { PrintModal } from "./PrintModal";
 import { KomraLoadingScreen, KomraLogo } from "./KomraLogo";
 
 export function KomraWorkspace() {
@@ -63,6 +64,7 @@ export function KomraWorkspace() {
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
   const [importOpen, setImportOpen] = useState<boolean>(false);
   const [templatesOpen, setTemplatesOpen] = useState<boolean>(false);
+  const [printItem, setPrintItem] = useState<WorkspaceItem | null>(null);
 
   const [trashToast, setTrashToast] = useState<{
     id: string;
@@ -163,31 +165,6 @@ export function KomraWorkspace() {
     };
   }, []);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
-        e.preventDefault();
-        setSidebarCollapsed((prev) => !prev);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  useEffect(() => {
-    if (!booted || typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (activeView === "item" && activeItemId) {
-      url.searchParams.set("id", activeItemId);
-    } else {
-      url.searchParams.delete("id");
-    }
-    window.history.replaceState({}, "", url.toString());
-  }, [booted, activeView, activeItemId]);
-
   const activeWorkspace = useMemo(
     () => workspaces.find((w) => w.id === activeWorkspaceId) ?? null,
     [workspaces, activeWorkspaceId],
@@ -197,6 +174,29 @@ export function KomraWorkspace() {
     () => items.find((i) => i.id === activeItemId) ?? null,
     [items, activeItemId],
   );
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        setSidebarCollapsed((prev) => !prev);
+      } else if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "p" &&
+        activeView === "item" &&
+        activeItem &&
+        activeItem.type !== "folder"
+      ) {
+        e.preventDefault();
+        setPrintItem(activeItem);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [activeView, activeItem]);
 
   const dueCountByDeck = useMemo(() => {
     const activeItemIdSet = new Set(items.map((i) => i.id));
@@ -482,6 +482,10 @@ export function KomraWorkspace() {
         onToggleFavorite={(id) => void handleToggleFavorite(id)}
         onRenameItem={(id, title) => void handleRenameItem(id, title)}
         onDuplicateItem={(id) => void handleDuplicateItem(id)}
+        onPrintItem={(target) => {
+          setPrintItem(target);
+          closeSidebarOnMobile();
+        }}
         onDeleteItem={(id) => void handleMoveToTrash(id)}
       />
 
@@ -504,6 +508,7 @@ export function KomraWorkspace() {
           onCreateItem={(parentId, type) =>
             void handleCreateItem(parentId, type)
           }
+          onPrintItem={(target) => setPrintItem(target)}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
@@ -559,6 +564,7 @@ export function KomraWorkspace() {
                 key={activeItem.id}
                 deckItem={activeItem}
                 onRenameDeck={(id, title) => void handleRenameItem(id, title)}
+                onPrintDeck={() => setPrintItem(activeItem)}
               />
             )
           ) : (
@@ -702,6 +708,12 @@ export function KomraWorkspace() {
           setActiveView("item");
           void savePreference("activeItemId", createdId);
         }}
+      />
+
+      <PrintModal
+        isOpen={Boolean(printItem)}
+        item={printItem}
+        onClose={() => setPrintItem(null)}
       />
 
       {/* Undo Trash Toast */}

@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   PenTool,
   Plus,
+  Printer,
   Star,
   Trash2,
 } from "lucide-react";
@@ -43,6 +44,7 @@ interface SidebarTreeItemProps {
   onToggleFavorite: (id: string) => void;
   onRename: (id: string, title: string) => void;
   onDuplicate: (id: string) => void;
+  onPrint: (item: WorkspaceItem) => void;
   onDelete: (id: string, descendantCount: number) => void;
 }
 
@@ -80,6 +82,7 @@ export function SidebarTreeItem({
   onToggleFavorite,
   onRename,
   onDuplicate,
+  onPrint,
   onDelete,
 }: SidebarTreeItemProps) {
   const isFolder = item.type === "folder";
@@ -120,7 +123,7 @@ export function SidebarTreeItem({
   const menuPos = useMemo(() => {
     if (!contextMenuRect) return { top: 0, left: 0 };
     const width = 216;
-    const height = isFolder ? 290 : 228;
+    const height = isFolder ? 290 : 262;
     const margin = 10;
     let left = contextMenuRect.left;
     let top = contextMenuRect.bottom + 4;
@@ -449,30 +452,46 @@ export function SidebarTreeItem({
             </button>
 
             {item.type !== "folder" && (
-              <button
-                type="button"
-                onClick={() => {
-                  setContextMenuRect(null);
-                  const fmt =
-                    item.type === "text"
-                      ? "md"
-                      : item.type === "canvas"
-                        ? "excalidraw"
-                        : "csv";
-                  void exportWorkspaceItem(item, fmt);
-                }}
-                className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
-              >
-                <Download
-                  size={14}
-                  className="text-[var(--komra-text-secondary)]"
-                />
-                {item.type === "text"
-                  ? "Export Markdown"
-                  : item.type === "canvas"
-                    ? "Export Excalidraw"
-                    : "Export CSV"}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenuRect(null);
+                    onPrint(item);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+                >
+                  <Printer
+                    size={14}
+                    className="text-[var(--komra-text-secondary)]"
+                  />
+                  Print / PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContextMenuRect(null);
+                    const fmt =
+                      item.type === "text"
+                        ? "md"
+                        : item.type === "canvas"
+                          ? "excalidraw"
+                          : "csv";
+                    void exportWorkspaceItem(item, fmt);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[var(--komra-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]"
+                >
+                  <Download
+                    size={14}
+                    className="text-[var(--komra-text-secondary)]"
+                  />
+                  {item.type === "text"
+                    ? "Export Markdown"
+                    : item.type === "canvas"
+                      ? "Export Excalidraw"
+                      : "Export CSV"}
+                </button>
+              </>
             )}
 
             {item.parentId !== null && (
@@ -614,6 +633,7 @@ export function SidebarTreeItem({
                 onToggleFavorite={onToggleFavorite}
                 onRename={onRename}
                 onDuplicate={onDuplicate}
+                onPrint={onPrint}
                 onDelete={onDelete}
               />
             ))

@@ -64,15 +64,18 @@ function FlashcardDrawingImage({
   drawing,
   alt,
   className,
+  forceLight = false,
   onClick,
 }: {
   drawing: FlashcardDrawingData;
   alt: string;
   className?: string;
+  forceLight?: boolean;
   onClick?: (src: string) => void;
 }) {
   const { resolvedTheme } = useTheme();
   const [themedSrc, setThemedSrc] = useState<string | null>(null);
+  const useDark = !forceLight && resolvedTheme === "dark";
 
   useEffect(() => {
     let cancelled = false;
@@ -87,7 +90,7 @@ function FlashcardDrawingImage({
           elements: elements as never[],
           appState: {
             ...(drawing.appState ?? {}),
-            exportWithDarkMode: resolvedTheme === "dark",
+            exportWithDarkMode: useDark,
             exportBackground: false,
           } as never,
           files: (drawing.files ?? {}) as never,
@@ -112,7 +115,7 @@ function FlashcardDrawingImage({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [drawing, resolvedTheme]);
+  }, [drawing, useDark]);
 
   const src = themedSrc || drawing.previewDataUrl;
   if (!src) return null;
@@ -124,7 +127,11 @@ function FlashcardDrawingImage({
         e.stopPropagation();
         onClick?.(src);
       }}
-      className="group/img overflow-hidden rounded-xl border border-[var(--komra-border)] bg-black/[0.02] p-2 transition-colors hover:border-[var(--komra-accent)] dark:bg-white/[0.02]"
+      className={
+        forceLight
+          ? "overflow-hidden p-0.5"
+          : "group/img overflow-hidden rounded-xl border border-[var(--komra-border)] bg-black/[0.02] p-2 transition-colors hover:border-[var(--komra-accent)] dark:bg-white/[0.02]"
+      }
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -140,10 +147,14 @@ export function FlashcardMediaView({
   images,
   drawing,
   compact = false,
+  forceLight = false,
+  imgClassName,
 }: {
   images?: FlashcardImageAttachment[];
   drawing?: FlashcardDrawingData | null;
   compact?: boolean;
+  forceLight?: boolean;
+  imgClassName?: string;
 }) {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const hasImages = Boolean(images && images.length > 0);
@@ -154,6 +165,12 @@ export function FlashcardMediaView({
   );
 
   if (!hasImages && !hasDrawing) return null;
+
+  const resolvedImgClass =
+    imgClassName ??
+    (compact
+      ? "max-h-28 w-auto object-contain"
+      : "max-h-60 w-auto object-contain");
 
   return (
     <>
@@ -166,11 +183,8 @@ export function FlashcardMediaView({
           <FlashcardDrawingImage
             drawing={drawing}
             alt="Flashcard sketch"
-            className={
-              compact
-                ? "max-h-28 w-auto object-contain"
-                : "max-h-60 w-auto object-contain"
-            }
+            forceLight={forceLight}
+            className={resolvedImgClass}
             onClick={(src) => setLightboxSrc(src)}
           />
         )}
@@ -183,17 +197,17 @@ export function FlashcardMediaView({
               e.stopPropagation();
               setLightboxSrc(img.dataUrl);
             }}
-            className="overflow-hidden rounded-xl border border-[var(--komra-border)] transition-colors hover:border-[var(--komra-accent)]"
+            className={
+              forceLight
+                ? "overflow-hidden rounded-md"
+                : "overflow-hidden rounded-xl border border-[var(--komra-border)] transition-colors hover:border-[var(--komra-accent)]"
+            }
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={img.dataUrl}
               alt={img.name ?? "Flashcard image"}
-              className={
-                compact
-                  ? "max-h-28 w-auto object-contain"
-                  : "max-h-60 w-auto object-contain"
-              }
+              className={resolvedImgClass}
             />
           </button>
         ))}
