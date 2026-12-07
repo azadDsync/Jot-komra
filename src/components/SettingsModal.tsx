@@ -106,10 +106,10 @@ const UI_STYLE_OPTIONS: {
 }[] = [
   {
     id: "notebook",
-    name: "Editorial Paper",
-    subtitle: "Warm ivory paper, stone linen & forest ink",
+    name: "Retro Archival",
+    subtitle: "Vellum cream, mineral sage & crisp ink",
     badge: "Default",
-    swatches: ["#F1EEE6", "#FAF8F2", "#255C4B"],
+    swatches: ["#E2EAE2", "#F8F2E4", "#F3DFA2"],
   },
   {
     id: "studio",
@@ -374,7 +374,7 @@ function SettingsModalInner({
                     className="text-[12px]"
                     style={{ color: "var(--komra-text-muted)" }}
                   >
-                    Switch live between Editorial Paper, Soft Studio, or classic Simple UI
+                    Switch live between Retro Archival, Soft Studio, or classic Simple UI
                   </div>
                 </div>
 

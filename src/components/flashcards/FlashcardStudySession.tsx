@@ -278,15 +278,11 @@ export function FlashcardStudySession({
           <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span
-                style={{
-                  backgroundColor: "var(--komra-bg-elevated)",
-                  color: "var(--komra-text-primary)",
-                }}
-                className="komra-pill rounded-md px-2.5 py-0.5 text-[12px] font-semibold"
+                className="komra-keycap rounded px-2 py-0.5 text-[11.5px] font-semibold"
               >
                 {currentStudyCard
-                  ? `Card ${sessionIndex + 1} of ${total}`
-                  : `Completed (${uniqueTotal})`}
+                  ? `CARD ${sessionIndex + 1} / ${total}`
+                  : `DONE (${uniqueTotal})`}
               </span>
               <div className="flex items-center gap-1" aria-hidden="true">
                 {Array.from({ length: Math.min(Math.max(total, 1), 14) }).map(
@@ -371,8 +367,8 @@ export function FlashcardStudySession({
                             color: "var(--komra-text-secondary)",
                           }
                     }
-                    className={`rounded-md px-2 py-0.5 font-semibold ${
-                      isNotebook ? "komra-pill tracking-wide uppercase text-[10px]" : ""
+                    className={`rounded px-2 py-0.5 font-semibold ${
+                      isNotebook ? "komra-pill font-mono tracking-wider uppercase text-[10px]" : ""
                     }`}
                   >
                     {isFlipped ? "Answer" : "Prompt"}
@@ -503,10 +499,10 @@ export function FlashcardStudySession({
                       e.stopPropagation();
                       setIsFlipped(true);
                     }}
-                    className="komra-btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-[13.5px] font-semibold"
+                    className="komra-btn-primary inline-flex items-center gap-2 rounded-lg px-5 py-2 text-[13px] font-semibold"
                   >
                     <span>Show Answer</span>
-                    <span className="rounded bg-white/20 px-1.5 py-0.5 text-[11px] font-medium">
+                    <span className="rounded border border-current/25 bg-black/15 px-1.5 py-0.2 font-mono text-[10.5px]">
                       Space
                     </span>
                   </button>

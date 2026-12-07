@@ -189,6 +189,20 @@ export function Sidebar({
     [childrenByParent],
   );
 
+  const activeAncestorIds = useMemo(() => {
+    const ancestors = new Set<string>();
+    if (activeView !== "item" || !activeItemId) return ancestors;
+    const byId = new Map(items.map((i) => [i.id, i]));
+    let cursor = byId.get(activeItemId);
+    const seen = new Set<string>();
+    while (cursor?.parentId && !seen.has(cursor.parentId)) {
+      seen.add(cursor.parentId);
+      ancestors.add(cursor.parentId);
+      cursor = byId.get(cursor.parentId);
+    }
+    return ancestors;
+  }, [items, activeItemId, activeView]);
+
   const draggingItem = useMemo(
     () =>
       draggingItemId
@@ -418,7 +432,7 @@ export function Sidebar({
               type="button"
               onClick={onOpenCommandSearch}
               title="Open Quick Search (Ctrl+K)"
-              className="rounded border border-[var(--komra-border)] px-1 py-0.2 text-[10px] font-medium text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
+              className="komra-keycap rounded px-1.5 py-0.2 text-[10px] font-medium hover:text-[var(--komra-text-primary)]"
             >
               ⌘K
             </button>
@@ -847,6 +861,7 @@ export function Sidebar({
                         childrenByParent={childrenByParent}
                         expandedIds={expandedIds}
                         activeItemId={activeItemId}
+                        activeAncestorIds={activeAncestorIds}
                         activeView={activeView}
                         dueCountByDeck={dueCountByDeck}
                         draggingItemId={draggingItemId}

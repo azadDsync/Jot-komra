@@ -11,66 +11,66 @@
 }
 
 /* ============================================================
-   DEFAULT: EDITORIAL PAPER ("notebook") — Warm Ivory, Stone Linen & Forest Ink
+   DEFAULT: RETRO ARCHIVAL ("notebook") — Vellum Cream, Mineral Sage & Espresso Ink
    ============================================================ */
 :root,
 :root[data-ui="notebook"] {
-  --komra-bg-primary: #faf8f2;
-  --komra-bg-secondary: #f2efe7;
-  --komra-bg-sidebar: #f1eee6;
-  --komra-bg-elevated: #fffdf9;
-  --komra-bg-hover: rgba(28, 25, 23, 0.045);
-  --komra-bg-active: #fffdf9;
-  --komra-border: rgba(28, 25, 23, 0.11);
-  --komra-border-soft: rgba(28, 25, 23, 0.07);
-  --komra-border-strong: rgba(28, 25, 23, 0.2);
-  --komra-text-primary: #1c1917;
-  --komra-text-secondary: #57534e;
-  --komra-text-muted: #78716c;
-  --komra-accent: #255c4b;
-  --komra-accent-hover: #1c4739;
-  --komra-accent-soft: rgba(37, 92, 75, 0.11);
-  --komra-butter: #f5ecd4;
-  --komra-mint: #e3eee9;
-  --komra-coral: #f6e4e1;
-  --komra-lilac: #ebe9f5;
-  --komra-ink: #1c1917;
-  --komra-btn-primary-bg: #255c4b;
-  --komra-btn-primary-hover: #1c4739;
-  --komra-btn-primary-fg: #ffffff;
-  --komra-shadow-offset: 0 1px 3px rgba(28, 25, 23, 0.045), 0 6px 16px -6px rgba(28, 25, 23, 0.06);
-  --komra-shadow-offset-sm: 0 1px 2px rgba(28, 25, 23, 0.06);
-  --komra-shadow-popover: 0 12px 32px -8px rgba(28, 25, 23, 0.14), 0 0 0 1px rgba(28, 25, 23, 0.08);
+  --komra-bg-primary: #f8f2e4;
+  --komra-bg-secondary: #ede5d2;
+  --komra-bg-sidebar: #e2eae2;
+  --komra-bg-elevated: #fffdf8;
+  --komra-bg-hover: rgba(45, 38, 33, 0.055);
+  --komra-bg-active: #fffdf8;
+  --komra-border: rgba(45, 38, 33, 0.24);
+  --komra-border-soft: rgba(45, 38, 33, 0.12);
+  --komra-border-strong: rgba(45, 38, 33, 0.48);
+  --komra-text-primary: #26201c;
+  --komra-text-secondary: #544a42;
+  --komra-text-muted: #7c7065;
+  --komra-accent: #8c5a19;
+  --komra-accent-hover: #704610;
+  --komra-accent-soft: rgba(218, 174, 88, 0.22);
+  --komra-butter: #f3dfa2;
+  --komra-mint: #d6e6dc;
+  --komra-coral: #f0d3ca;
+  --komra-lilac: #e2dff0;
+  --komra-ink: #26201c;
+  --komra-btn-primary-bg: #2b2420;
+  --komra-btn-primary-hover: #3e342f;
+  --komra-btn-primary-fg: #fbf6ea;
+  --komra-shadow-offset: 2px 2px 0 rgba(45, 38, 33, 0.16);
+  --komra-shadow-offset-sm: 1.5px 1.5px 0 rgba(45, 38, 33, 0.15);
+  --komra-shadow-popover: 3px 4px 0 rgba(45, 38, 33, 0.18), 0 0 0 1px rgba(45, 38, 33, 0.28);
 }
 
 .dark[data-ui="notebook"],
 .dark:root:not([data-ui]) {
-  --komra-bg-primary: #181715;
-  --komra-bg-secondary: #211f1c;
-  --komra-bg-sidebar: #1c1b18;
-  --komra-bg-elevated: #24221f;
-  --komra-bg-hover: rgba(255, 250, 240, 0.06);
-  --komra-bg-active: #2b2824;
-  --komra-border: rgba(255, 250, 240, 0.1);
-  --komra-border-soft: rgba(255, 250, 240, 0.065);
-  --komra-border-strong: rgba(255, 250, 240, 0.18);
-  --komra-text-primary: #f4f1ea;
-  --komra-text-secondary: #b6b0a4;
-  --komra-text-muted: #827d73;
-  --komra-accent: #4ea387;
-  --komra-accent-hover: #62b89b;
-  --komra-accent-soft: rgba(78, 163, 135, 0.16);
-  --komra-butter: rgba(234, 179, 8, 0.16);
-  --komra-mint: rgba(52, 168, 128, 0.16);
-  --komra-coral: rgba(239, 108, 95, 0.16);
-  --komra-lilac: rgba(139, 128, 214, 0.18);
-  --komra-ink: #0d0c0b;
-  --komra-btn-primary-bg: #2e725c;
-  --komra-btn-primary-hover: #38876d;
-  --komra-btn-primary-fg: #ffffff;
-  --komra-shadow-offset: 0 2px 10px -2px rgba(0, 0, 0, 0.35);
-  --komra-shadow-offset-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
-  --komra-shadow-popover: 0 18px 42px -10px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 250, 240, 0.1);
+  --komra-bg-primary: #191715;
+  --komra-bg-secondary: #221f1c;
+  --komra-bg-sidebar: #1c221e;
+  --komra-bg-elevated: #24211d;
+  --komra-bg-hover: rgba(244, 234, 214, 0.065);
+  --komra-bg-active: #2d2924;
+  --komra-border: rgba(244, 234, 214, 0.2);
+  --komra-border-soft: rgba(244, 234, 214, 0.1);
+  --komra-border-strong: rgba(244, 234, 214, 0.36);
+  --komra-text-primary: #f3ecde;
+  --komra-text-secondary: #bfb5a4;
+  --komra-text-muted: #8a8072;
+  --komra-accent: #ddb458;
+  --komra-accent-hover: #e8c470;
+  --komra-accent-soft: rgba(221, 180, 88, 0.18);
+  --komra-butter: rgba(221, 180, 88, 0.22);
+  --komra-mint: rgba(122, 168, 142, 0.2);
+  --komra-coral: rgba(214, 124, 108, 0.2);
+  --komra-lilac: rgba(154, 145, 206, 0.2);
+  --komra-ink: #1e1915;
+  --komra-btn-primary-bg: #ddb458;
+  --komra-btn-primary-hover: #e7c26d;
+  --komra-btn-primary-fg: #1e1915;
+  --komra-shadow-offset: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  --komra-shadow-offset-sm: 1.5px 1.5px 0 rgba(0, 0, 0, 0.4);
+  --komra-shadow-popover: 3px 4px 0 rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(244, 234, 214, 0.22);
 }
 
 /* ============================================================
@@ -776,18 +776,19 @@ body {
 .komra-card {
   background-color: var(--komra-bg-elevated);
   border: 1px solid var(--komra-border);
-  box-shadow: var(--komra-shadow-offset-sm);
-  transition: transform 150ms ease, box-shadow 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  box-shadow: var(--komra-shadow-offset);
+  transition: transform 130ms ease, box-shadow 130ms ease, border-color 140ms ease, background-color 140ms ease;
 }
 
 .komra-card-interactive:hover {
   border-color: var(--komra-border-strong);
+  transform: translateY(-1px);
   box-shadow: var(--komra-shadow-offset);
 }
 
 .komra-popover {
   background-color: var(--komra-bg-elevated);
-  border: 1px solid var(--komra-border);
+  border: 1px solid var(--komra-border-strong);
   box-shadow: var(--komra-shadow-popover);
 }
 
@@ -848,10 +849,45 @@ body {
   background-color: var(--komra-accent);
 }
 
-/* Refine primary button / active nav subtly across UI styles */
+/* Refine retro active tabs, buttons & nav subtly for Editorial Retro UI */
 :root[data-ui="notebook"] .komra-nav-active,
 :root:not([data-ui]) .komra-nav-active {
+  border: 1px solid var(--komra-border-strong);
+}
+
+:root[data-ui="notebook"] .komra-tab,
+:root:not([data-ui]) .komra-tab {
   border: 1px solid var(--komra-border);
+  background-color: var(--komra-bg-elevated);
+}
+
+:root[data-ui="notebook"] .komra-tab-active,
+:root:not([data-ui]) .komra-tab-active {
+  background-color: var(--komra-butter);
+  color: var(--komra-text-primary);
+  border: 1px solid var(--komra-border-strong);
+  box-shadow: var(--komra-shadow-offset-sm);
+}
+
+:root[data-ui="notebook"] .komra-btn-primary,
+:root:not([data-ui]) .komra-btn-primary {
+  border: 1px solid var(--komra-border-strong);
+}
+
+:root[data-ui="notebook"] .komra-btn-primary:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-primary:active:not(:disabled),
+:root[data-ui="notebook"] .komra-btn-secondary:active:not(:disabled),
+:root:not([data-ui]) .komra-btn-secondary:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.komra-keycap {
+  font-family: var(--font-mono);
+  border: 1px solid var(--komra-border);
+  background-color: var(--komra-bg-secondary);
+  color: var(--komra-text-secondary);
+  box-shadow: 0 1px 0 var(--komra-border);
 }
 
 /* Simple & Studio refine danger buttons so white/bold red text reads cleanly */

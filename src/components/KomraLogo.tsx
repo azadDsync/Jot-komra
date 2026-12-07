@@ -16,7 +16,9 @@ export function KomraLogo({
       ? ["#6366f1", "#4338ca"]
       : uiStyle === "simple"
         ? ["#1e96eb", "#0ea5e9"]
-        : ["#2d6a56", "#1c4739"];
+        : ["#2b2420", "#3a302a"];
+
+  const strokeColor = uiStyle === "notebook" ? "#f3dfa2" : "white";
 
   return (
     <svg
@@ -51,7 +53,7 @@ export function KomraLogo({
       />
       <path
         d="M8.5 7.5V16.5M8.5 12L14.5 7.5M10.8 10.6L15.2 16.5"
-        stroke="white"
+        stroke={strokeColor}
         strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"

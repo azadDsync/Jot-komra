@@ -332,10 +332,19 @@ export function KomraWorkspace() {
   const handleSelectItem = useCallback(
     (id: string) => {
       const target = items.find((i) => i.id === id);
-      if (target?.type === "folder") {
+      const ancestorIds: string[] = [];
+      let cursor = target;
+      const seen = new Set<string>();
+      while (cursor?.parentId && !seen.has(cursor.parentId)) {
+        seen.add(cursor.parentId);
+        ancestorIds.push(cursor.parentId);
+        cursor = items.find((i) => i.id === cursor!.parentId);
+      }
+      if (target?.type === "folder" || ancestorIds.length > 0) {
         setExpandedIds((prev) => {
           const next = new Set(prev);
-          next.add(id);
+          if (target?.type === "folder") next.add(id);
+          for (const aid of ancestorIds) next.add(aid);
           return next;
         });
       }

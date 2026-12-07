@@ -687,8 +687,8 @@ export function AllItemsView({
                         <div
                           style={{
                             backgroundColor: customColor
-                              ? `${customColor}1c`
-                              : "var(--komra-bg-secondary)",
+                              ? `${customColor}20`
+                              : "var(--komra-butter)",
                             borderColor: "var(--komra-border)",
                           }}
                           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border"
@@ -696,7 +696,7 @@ export function AllItemsView({
                           <Folder
                             size={17}
                             style={{
-                              color: customColor || "var(--komra-accent)",
+                              color: customColor || "var(--komra-text-primary)",
                             }}
                           />
                         </div>
@@ -794,9 +794,9 @@ export function AllItemsView({
                             <span
                               style={{
                                 backgroundColor: "var(--komra-lilac)",
-                                color: "var(--komra-text-secondary)",
+                                color: "var(--komra-text-primary)",
                               }}
-                              className="komra-pill inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider"
+                              className="komra-pill inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider"
                             >
                               <Layers size={10} />
                               {categoryLabel}
@@ -844,11 +844,11 @@ export function AllItemsView({
                           </div>
 
                           <div
-                            className="flex items-center justify-between text-[10.5px]"
+                            className="flex items-center justify-between font-mono text-[10px]"
                             style={{ color: "var(--komra-text-muted)" }}
                           >
-                            <span>Flashcard Deck</span>
-                            <span>{deckCards.length} cards</span>
+                            <span>DECK</span>
+                            <span>{deckCards.length} CARDS</span>
                           </div>
                         </div>
 
@@ -899,9 +899,9 @@ export function AllItemsView({
                           <span
                             style={{
                               backgroundColor: "var(--komra-mint)",
-                              color: "var(--komra-text-secondary)",
+                              color: "var(--komra-text-primary)",
                             }}
-                            className="komra-pill rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                            className="komra-pill rounded px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase"
                           >
                             Canvas
                           </span>
@@ -947,6 +947,7 @@ export function AllItemsView({
                               backgroundColor: "var(--komra-butter)",
                               borderColor: "var(--komra-border-strong)",
                               color: "var(--komra-text-primary)",
+                              boxShadow: "var(--komra-shadow-offset-sm)",
                             }}
                             className="rounded-lg border px-3.5 py-1 text-[12px] font-semibold"
                           >
@@ -1026,9 +1027,9 @@ export function AllItemsView({
                                 item.type === "pdf"
                                   ? "var(--komra-lilac)"
                                   : "var(--komra-coral)",
-                              color: "var(--komra-text-secondary)",
+                              color: "var(--komra-text-primary)",
                             }}
-                            className="komra-pill rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                            className="komra-pill rounded px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider uppercase"
                           >
                             {item.type === "pdf" ? "PDF" : "Note"}
                           </span>

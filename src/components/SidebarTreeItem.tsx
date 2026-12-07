@@ -30,6 +30,7 @@ interface SidebarTreeItemProps {
   childrenByParent: Map<string | null, WorkspaceItem[]>;
   expandedIds: Set<string>;
   activeItemId: string | null;
+  activeAncestorIds?: Set<string>;
   activeView: "item" | "all" | "review" | "exam" | "trash";
   dueCountByDeck: Map<string, number>;
   draggingItemId: string | null;
@@ -72,6 +73,7 @@ export function SidebarTreeItem({
   childrenByParent,
   expandedIds,
   activeItemId,
+  activeAncestorIds,
   activeView,
   dueCountByDeck,
   draggingItemId,
@@ -97,6 +99,7 @@ export function SidebarTreeItem({
   const hasChildren = isFolder && children.length > 0;
   const isExpanded = isFolder && expandedIds.has(item.id);
   const isSelected = activeView === "item" && activeItemId === item.id;
+  const hasSelectedDescendant = Boolean(activeAncestorIds?.has(item.id));
   const dueCount = item.type === "deck" ? (dueCountByDeck.get(item.id) ?? 0) : 0;
 
   const isBeingDragged = draggingItemId === item.id;
@@ -252,7 +255,8 @@ export function SidebarTreeItem({
           setIsRenaming(true);
         }}
         style={{
-          paddingLeft: `${10 + depth * 14}px`,
+          marginLeft: `${depth * 18}px`,
+          paddingLeft: isFolder ? "4px" : "8px",
           backgroundColor: isDragOver ? "var(--komra-accent-soft)" : undefined,
         }}
         className={`group relative flex h-8 cursor-pointer items-center gap-1 rounded-lg pr-1.5 text-[13px] transition-all ${
@@ -265,26 +269,24 @@ export function SidebarTreeItem({
               : "hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
         }`}
       >
-        <button
-          type="button"
-          aria-label={isExpanded ? "Collapse folder" : "Expand folder"}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isFolder) onToggleExpand(item.id);
-          }}
-          className={`flex h-5 w-5 shrink-0 items-center justify-center rounded transition-colors ${
-            isFolder
-              ? "text-[var(--komra-text-muted)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/10"
-              : "pointer-events-none opacity-0"
-          }`}
-        >
-          <ChevronRight
-            size={13}
-            className={`transition-transform duration-150 ${
-              isExpanded ? "rotate-90" : ""
-            }`}
-          />
-        </button>
+        {isFolder && (
+          <button
+            type="button"
+            aria-label={isExpanded ? "Collapse folder" : "Expand folder"}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleExpand(item.id);
+            }}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--komra-text-muted)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/10"
+          >
+            <ChevronRight
+              size={13}
+              className={`transition-transform duration-150 ${
+                isExpanded ? "rotate-90" : ""
+              }`}
+            />
+          </button>
+        )}
 
         <ItemTypeIcon
           type={item.type}
@@ -313,12 +315,17 @@ export function SidebarTreeItem({
         ) : (
           <span
             className={`min-w-0 flex-1 truncate pl-1 ${
-              isSelected ? "font-semibold" : ""
+              isSelected
+                ? "font-semibold"
+                : hasSelectedDescendant
+                  ? "font-medium"
+                  : ""
             }`}
             style={{
-              color: isSelected
-                ? "var(--komra-text-primary)"
-                : "var(--komra-text-secondary)",
+              color:
+                isSelected || hasSelectedDescendant
+                  ? "var(--komra-text-primary)"
+                  : "var(--komra-text-secondary)",
             }}
             title={`${item.title} (double-click to rename, drag to move)`}
           >
@@ -649,15 +656,19 @@ export function SidebarTreeItem({
           <span
             aria-hidden="true"
             style={{
-              left: `${17 + depth * 14}px`,
-              backgroundColor: "var(--komra-border)",
+              left: `${13 + depth * 18}px`,
+              backgroundColor: hasSelectedDescendant
+                ? "var(--komra-accent)"
+                : "var(--komra-border)",
+              opacity: hasSelectedDescendant ? 0.65 : 0.7,
             }}
-            className="pointer-events-none absolute top-0.5 bottom-1.5 w-px"
+            className="pointer-events-none absolute top-0.5 bottom-1.5 w-px transition-colors"
           />
           {children.length === 0 ? (
             <div
               style={{
-                paddingLeft: `${28 + depth * 15}px`,
+                marginLeft: `${(depth + 1) * 18}px`,
+                paddingLeft: "8px",
                 color: "var(--komra-text-muted)",
               }}
               className="py-1 text-[11px] italic"
@@ -673,6 +684,7 @@ export function SidebarTreeItem({
                 childrenByParent={childrenByParent}
                 expandedIds={expandedIds}
                 activeItemId={activeItemId}
+                activeAncestorIds={activeAncestorIds}
                 activeView={activeView}
                 dueCountByDeck={dueCountByDeck}
                 draggingItemId={draggingItemId}
