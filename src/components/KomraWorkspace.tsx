@@ -11,32 +11,39 @@ import {
   Trash2,
 } from "lucide-react";
 import { db } from "@/lib/db";
+import { getBacklinksForItem } from "@/lib/links";
 import { buildWorkspaceSearchIndex } from "@/lib/search";
 import type {
+  ReadingPreferences,
   TextEditorMode,
   WorkspaceItem,
   WorkspaceItemType,
 } from "@/lib/types";
 import {
+  DEFAULT_READING_PREFERENCES,
   createWorkspace,
   createWorkspaceItem,
   deleteWorkspaceItemRecursive,
   duplicateWorkspaceItem,
   emptyWorkspaceTrash,
   ensureSeededWorkspace,
+  getReadingPreferences,
   moveItemToTrash,
   moveWorkspaceItem,
   renameWorkspaceItem,
   restoreItemFromTrash,
   savePreference,
+  saveReadingPreferences,
   toggleFavoriteItem,
   updateTextEditorMode,
+  updateWorkspaceItemStyle,
 } from "@/lib/workspace-actions";
 import { Sidebar } from "./Sidebar";
 import { WorkspaceHeader } from "./WorkspaceHeader";
 import { TextNoteWorkspace } from "./editors/TextNoteWorkspace";
 import { CanvasWorkspace } from "./editors/CanvasWorkspace";
 import { DeckWorkspace } from "./flashcards/DeckWorkspace";
+import { TodayReviewView } from "./flashcards/TodayReviewView";
 import { AllItemsView } from "./AllItemsView";
 import { TrashView } from "./TrashView";
 import { SettingsModal } from "./SettingsModal";
@@ -50,8 +57,11 @@ export function KomraWorkspace() {
   const [booted, setBooted] = useState(false);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
-  const [activeView, setActiveView] = useState<"item" | "all" | "trash">(
-    "item",
+  const [activeView, setActiveView] = useState<
+    "item" | "all" | "review" | "trash"
+  >("item");
+  const [readingPrefs, setReadingPrefs] = useState<ReadingPreferences>(
+    DEFAULT_READING_PREFERENCES,
   );
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(264);
@@ -96,15 +106,20 @@ export function KomraWorkspace() {
     [allWorkspaceItems],
   );
   const allFlashcards = useMemo(() => rawFlashcards ?? [], [rawFlashcards]);
+  const textContents = useMemo(() => rawTextContents ?? [], [rawTextContents]);
+  const itemsById = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items],
+  );
   const searchIndex = useMemo(
     () =>
       buildWorkspaceSearchIndex({
         items,
-        textContents: rawTextContents ?? [],
+        textContents,
         canvasScenes: rawCanvasScenes ?? [],
         flashcards: allFlashcards,
       }),
-    [items, rawTextContents, rawCanvasScenes, allFlashcards],
+    [items, textContents, rawCanvasScenes, allFlashcards],
   );
 
   useEffect(() => {
@@ -137,6 +152,10 @@ export function KomraWorkspace() {
         if (item.parentId) parentSet.add(item.parentId);
       }
 
+      const savedReadingPrefs = await getReadingPreferences();
+      if (!active) return;
+
+      setReadingPrefs(savedReadingPrefs);
       setExpandedIds(parentSet);
       setActiveWorkspaceId(targetWorkspaceId);
       setActiveItemId(targetItemId);
@@ -173,6 +192,18 @@ export function KomraWorkspace() {
   const activeItem = useMemo(
     () => items.find((i) => i.id === activeItemId) ?? null,
     [items, activeItemId],
+  );
+
+  const activeItemBacklinks = useMemo(
+    () =>
+      activeItem
+        ? getBacklinksForItem({
+            targetItemId: activeItem.id,
+            items,
+            textContents,
+          })
+        : [],
+    [activeItem, items, textContents],
   );
 
   useEffect(() => {
@@ -343,6 +374,18 @@ export function KomraWorkspace() {
     await renameWorkspaceItem(id, title);
   }, []);
 
+  const handleUpdateItemStyle = useCallback(
+    async (id: string, style: { color?: string | null; icon?: string | null }) => {
+      await updateWorkspaceItemStyle(id, style);
+    },
+    [],
+  );
+
+  const handleUpdateReadingPrefs = useCallback((next: ReadingPreferences) => {
+    setReadingPrefs(next);
+    void saveReadingPreferences(next);
+  }, []);
+
   const handleToggleFavorite = useCallback(async (id: string) => {
     await toggleFavoriteItem(id);
   }, []);
@@ -453,6 +496,10 @@ export function KomraWorkspace() {
           setActiveView("all");
           closeSidebarOnMobile();
         }}
+        onSelectReviewView={() => {
+          setActiveView("review");
+          closeSidebarOnMobile();
+        }}
         onSelectTrashView={() => {
           setActiveView("trash");
           closeSidebarOnMobile();
@@ -481,6 +528,7 @@ export function KomraWorkspace() {
         onCreateItem={(parentId, type) => void handleCreateItem(parentId, type)}
         onToggleFavorite={(id) => void handleToggleFavorite(id)}
         onRenameItem={(id, title) => void handleRenameItem(id, title)}
+        onUpdateItemStyle={(id, style) => void handleUpdateItemStyle(id, style)}
         onDuplicateItem={(id) => void handleDuplicateItem(id)}
         onPrintItem={(target) => {
           setPrintItem(target);
@@ -516,6 +564,12 @@ export function KomraWorkspace() {
               onPermanentDeleteItem={(id) => void handlePermanentDelete(id)}
               onEmptyTrash={() => void handleEmptyTrash()}
             />
+          ) : activeView === "review" ? (
+            <TodayReviewView
+              items={items}
+              flashcards={allFlashcards}
+              onSelectItem={handleSelectItem}
+            />
           ) : activeView === "all" ? (
             <AllItemsView
               items={items}
@@ -536,6 +590,9 @@ export function KomraWorkspace() {
                 dueCountByDeck={dueCountByDeck}
                 onSelectItem={handleSelectItem}
                 onRenameItem={(id, title) => void handleRenameItem(id, title)}
+                onUpdateItemStyle={(id, style) =>
+                  void handleUpdateItemStyle(id, style)
+                }
                 onToggleFavorite={(id) => void handleToggleFavorite(id)}
                 onDeleteItem={(id) => void handleMoveToTrash(id)}
                 onCreateItem={(parentId, type) =>
@@ -546,20 +603,31 @@ export function KomraWorkspace() {
               <TextNoteWorkspace
                 key={activeItem.id}
                 item={activeItem}
+                items={items}
+                textContents={textContents}
+                flashcards={allFlashcards}
+                readingPrefs={readingPrefs}
+                onUpdateReadingPrefs={handleUpdateReadingPrefs}
                 onRenameItem={(id, title) => void handleRenameItem(id, title)}
+                onSelectItem={handleSelectItem}
                 onSavingChange={setIsSaving}
               />
             ) : activeItem.type === "canvas" ? (
               <CanvasWorkspace
                 key={activeItem.id}
                 itemId={activeItem.id}
+                backlinks={activeItemBacklinks}
+                onSelectItem={handleSelectItem}
                 onSavingChange={setIsSaving}
               />
             ) : (
               <DeckWorkspace
                 key={activeItem.id}
                 deckItem={activeItem}
+                itemsById={itemsById}
+                backlinks={activeItemBacklinks}
                 onRenameDeck={(id, title) => void handleRenameItem(id, title)}
+                onSelectItem={handleSelectItem}
               />
             )
           ) : (
@@ -645,6 +713,8 @@ export function KomraWorkspace() {
       <SettingsModal
         isOpen={settingsOpen}
         workspace={activeWorkspace}
+        readingPrefs={readingPrefs}
+        onUpdateReadingPrefs={handleUpdateReadingPrefs}
         stats={{ items: items.length, flashcards: allFlashcards.length }}
         onClose={() => setSettingsOpen(false)}
         onWorkspaceRestored={(next) => {

@@ -30,6 +30,14 @@ function extractInlineText(node: unknown): string {
   const rec = node as Record<string, unknown>;
   const parts: string[] = [];
 
+  if (rec.type === "wikiLink") {
+    const props = rec.props as Record<string, unknown> | undefined;
+    if (typeof props?.label === "string" && props.label.trim()) {
+      parts.push(props.label.trim());
+    }
+    return parts.join(" ");
+  }
+
   if (typeof rec.text === "string" && rec.text.trim()) {
     parts.push(rec.text);
   }

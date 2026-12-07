@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { resolveWikiLinksInBlocksForExport } from "./links";
 import type { WorkspaceItem } from "./types";
 import { loadCanvasScene, loadTextContent } from "./workspace-actions";
 
@@ -67,8 +68,13 @@ export function serializeFlashcardsToCsv(
 export async function exportTextNoteAsMarkdown(
   item: WorkspaceItem,
 ): Promise<void> {
-  const record = await loadTextContent(item.id);
-  const blocks = Array.isArray(record?.blocks) ? record.blocks : [];
+  const [record, allItems] = await Promise.all([
+    loadTextContent(item.id),
+    db.items.where("workspaceId").equals(item.workspaceId).toArray(),
+  ]);
+  const itemsById = new Map(allItems.map((entry) => [entry.id, entry]));
+  const rawBlocks = Array.isArray(record?.blocks) ? record.blocks : [];
+  const blocks = resolveWikiLinksInBlocksForExport(rawBlocks, itemsById);
   const { BlockNoteEditor } = await import("@blocknote/core");
   const editor = BlockNoteEditor.create();
   const body = editor.blocksToMarkdownLossy(blocks as never[]).trim();
@@ -81,8 +87,13 @@ export async function exportTextNoteAsMarkdown(
 }
 
 export async function exportTextNoteAsHtml(item: WorkspaceItem): Promise<void> {
-  const record = await loadTextContent(item.id);
-  const blocks = Array.isArray(record?.blocks) ? record.blocks : [];
+  const [record, allItems] = await Promise.all([
+    loadTextContent(item.id),
+    db.items.where("workspaceId").equals(item.workspaceId).toArray(),
+  ]);
+  const itemsById = new Map(allItems.map((entry) => [entry.id, entry]));
+  const rawBlocks = Array.isArray(record?.blocks) ? record.blocks : [];
+  const blocks = resolveWikiLinksInBlocksForExport(rawBlocks, itemsById);
   const { BlockNoteEditor } = await import("@blocknote/core");
   const editor = BlockNoteEditor.create();
   const bodyHtml = editor.blocksToFullHTML(blocks as never[]);

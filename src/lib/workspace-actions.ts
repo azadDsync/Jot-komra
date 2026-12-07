@@ -7,12 +7,40 @@ import type {
   FlashcardImageAttachment,
   KomraBackupPayload,
   RatingChoice,
+  ReadingPreferences,
   TextEditorMode,
   ThemeMode,
   Workspace,
   WorkspaceItem,
   WorkspaceItemType,
 } from "./types";
+
+export const DEFAULT_READING_PREFERENCES: ReadingPreferences = {
+  width: "comfortable",
+  font: "sans",
+  lineHeight: "normal",
+};
+
+export function resolveReadingPreferences(
+  raw?: Partial<ReadingPreferences> | null,
+): ReadingPreferences {
+  return {
+    width:
+      raw?.width === "narrow" ||
+      raw?.width === "comfortable" ||
+      raw?.width === "wide"
+        ? raw.width
+        : DEFAULT_READING_PREFERENCES.width,
+    font:
+      raw?.font === "sans" || raw?.font === "serif"
+        ? raw.font
+        : DEFAULT_READING_PREFERENCES.font,
+    lineHeight:
+      raw?.lineHeight === "normal" || raw?.lineHeight === "relaxed"
+        ? raw.lineHeight
+        : DEFAULT_READING_PREFERENCES.lineHeight,
+  };
+}
 
 const SEED_FLAG_KEY = "komra:seeded:v1";
 
@@ -657,6 +685,8 @@ export async function createWorkspaceItem(params: {
   parentId: string | null;
   type: WorkspaceItemType;
   title?: string;
+  color?: string;
+  icon?: string;
 }): Promise<WorkspaceItem> {
   const now = Date.now();
   const resolvedParentId = params.parentId;
@@ -684,6 +714,8 @@ export async function createWorkspaceItem(params: {
     isFavorite: false,
     editorMode: "page",
     order: maxOrder + 1,
+    ...(params.color ? { color: params.color } : {}),
+    ...(params.icon ? { icon: params.icon } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -798,6 +830,24 @@ export async function updateTextEditorMode(
   });
 }
 
+export async function updateWorkspaceItemStyle(
+  itemId: string,
+  style: { color?: string | null; icon?: string | null },
+): Promise<void> {
+  const existing = await db.items.get(itemId);
+  if (!existing) return;
+  const next: Partial<WorkspaceItem> = {
+    updatedAt: Date.now(),
+  };
+  if (style.color !== undefined) {
+    next.color = style.color ?? undefined;
+  }
+  if (style.icon !== undefined) {
+    next.icon = style.icon ?? undefined;
+  }
+  await db.items.update(itemId, next);
+}
+
 async function cloneItemTree(
   source: WorkspaceItem,
   targetParentId: string | null,
@@ -808,6 +858,8 @@ async function cloneItemTree(
     parentId: targetParentId,
     type: source.type,
     title: overrideTitle ?? source.title,
+    color: source.color,
+    icon: source.icon,
   });
 
   const now = Date.now();
@@ -1090,6 +1142,8 @@ export interface FlashcardContentInput {
   frontDrawing?: FlashcardDrawingData | null;
   backDrawing?: FlashcardDrawingData | null;
   cardStyle?: Partial<DeckTypographyStyle>;
+  sourceItemId?: string | null;
+  sourceExcerpt?: string;
 }
 
 function buildFlashcardRecord(
@@ -1113,6 +1167,10 @@ function buildFlashcardRecord(
     ...(input.backDrawing ? { backDrawing: input.backDrawing } : {}),
     ...(input.cardStyle && Object.keys(input.cardStyle).length > 0
       ? { cardStyle: input.cardStyle }
+      : {}),
+    ...(input.sourceItemId ? { sourceItemId: input.sourceItemId } : {}),
+    ...(input.sourceExcerpt?.trim()
+      ? { sourceExcerpt: input.sourceExcerpt.trim() }
       : {}),
     ...schedule,
     createdAt: timestamp,
@@ -1225,6 +1283,19 @@ export async function getThemePreference(): Promise<ThemeMode> {
     return stored;
   }
   return "system";
+}
+
+export async function getReadingPreferences(): Promise<ReadingPreferences> {
+  const stored = await getPreference<Partial<ReadingPreferences>>(
+    "readingPreferences",
+  );
+  return resolveReadingPreferences(stored);
+}
+
+export async function saveReadingPreferences(
+  prefs: ReadingPreferences,
+): Promise<void> {
+  await savePreference("readingPreferences", prefs);
 }
 
 export async function exportWorkspaceBackup(): Promise<KomraBackupPayload> {

@@ -16,9 +16,18 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import type { KomraBackupPayload, ThemeMode, Workspace } from "@/lib/types";
+import type {
+  KomraBackupPayload,
+  ReadingFont,
+  ReadingLineHeight,
+  ReadingPreferences,
+  ReadingWidth,
+  ThemeMode,
+  Workspace,
+} from "@/lib/types";
 import { downloadTextFile } from "@/lib/exporters";
 import {
+  DEFAULT_READING_PREFERENCES,
   deleteWorkspace,
   exportWorkspaceBackup,
   importWorkspaceBackup,
@@ -31,6 +40,8 @@ import { KomraLogo } from "./KomraLogo";
 interface SettingsModalProps {
   isOpen: boolean;
   workspace: Workspace | null;
+  readingPrefs?: ReadingPreferences;
+  onUpdateReadingPrefs?: (next: ReadingPreferences) => void;
   stats: {
     items: number;
     flashcards: number;
@@ -85,6 +96,8 @@ function formatBytes(bytes: number): string {
 
 function SettingsModalInner({
   workspace,
+  readingPrefs = DEFAULT_READING_PREFERENCES,
+  onUpdateReadingPrefs,
   stats,
   onClose,
   onWorkspaceRestored,
@@ -356,6 +369,172 @@ function SettingsModalInner({
                     })}
                   </div>
                 </div>
+
+                {onUpdateReadingPrefs && (
+                  <>
+                    <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div
+                          className="text-[13.5px] font-medium"
+                          style={{ color: "var(--komra-text-primary)" }}
+                        >
+                          Reading width
+                        </div>
+                        <div
+                          className="text-[12px]"
+                          style={{ color: "var(--komra-text-muted)" }}
+                        >
+                          Comfortable line length for long study notes
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          backgroundColor: "var(--komra-bg-secondary)",
+                          borderColor: "var(--komra-border)",
+                        }}
+                        className="inline-flex rounded-lg border p-0.5"
+                      >
+                        {(
+                          [
+                            ["narrow", "Compact"],
+                            ["comfortable", "Default"],
+                            ["wide", "Wide"],
+                          ] as [ReadingWidth, string][]
+                        ).map(([id, label]) => {
+                          const active = readingPrefs.width === id;
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() =>
+                                onUpdateReadingPrefs({
+                                  ...readingPrefs,
+                                  width: id,
+                                })
+                              }
+                              style={{
+                                backgroundColor: active
+                                  ? "var(--komra-bg-elevated)"
+                                  : "transparent",
+                                color: active
+                                  ? "var(--komra-text-primary)"
+                                  : "var(--komra-text-secondary)",
+                              }}
+                              className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-all ${
+                                active ? "shadow-xs" : ""
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <div
+                          className="text-[13.5px] font-medium"
+                          style={{ color: "var(--komra-text-primary)" }}
+                        >
+                          Note typography & spacing
+                        </div>
+                        <div
+                          className="text-[12px]"
+                          style={{ color: "var(--komra-text-muted)" }}
+                        >
+                          Switch between crisp sans or editorial serif and
+                          breathing room
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div
+                          style={{
+                            backgroundColor: "var(--komra-bg-secondary)",
+                            borderColor: "var(--komra-border)",
+                          }}
+                          className="inline-flex rounded-lg border p-0.5"
+                        >
+                          {(
+                            [
+                              ["sans", "Sans"],
+                              ["serif", "Serif"],
+                            ] as [ReadingFont, string][]
+                          ).map(([id, label]) => {
+                            const active = readingPrefs.font === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateReadingPrefs({
+                                    ...readingPrefs,
+                                    font: id,
+                                  })
+                                }
+                                style={{
+                                  backgroundColor: active
+                                    ? "var(--komra-bg-elevated)"
+                                    : "transparent",
+                                  color: active
+                                    ? "var(--komra-text-primary)"
+                                    : "var(--komra-text-secondary)",
+                                }}
+                                className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-all ${
+                                  active ? "shadow-xs" : ""
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div
+                          style={{
+                            backgroundColor: "var(--komra-bg-secondary)",
+                            borderColor: "var(--komra-border)",
+                          }}
+                          className="inline-flex rounded-lg border p-0.5"
+                        >
+                          {(
+                            [
+                              ["normal", "Standard"],
+                              ["relaxed", "Relaxed"],
+                            ] as [ReadingLineHeight, string][]
+                          ).map(([id, label]) => {
+                            const active = readingPrefs.lineHeight === id;
+                            return (
+                              <button
+                                key={id}
+                                type="button"
+                                onClick={() =>
+                                  onUpdateReadingPrefs({
+                                    ...readingPrefs,
+                                    lineHeight: id,
+                                  })
+                                }
+                                style={{
+                                  backgroundColor: active
+                                    ? "var(--komra-bg-elevated)"
+                                    : "transparent",
+                                  color: active
+                                    ? "var(--komra-text-primary)"
+                                    : "var(--komra-text-secondary)",
+                                }}
+                                className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-all ${
+                                  active ? "shadow-xs" : ""
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -381,6 +560,7 @@ function SettingsModalInner({
                   ["Toggle Left Sidebar", "Ctrl / ⌘ + \\"],
                   ["Print / Save PDF", "Ctrl / ⌘ + P"],
                   ["BlockNote Slash Commands", "/"],
+                  ["Link Note, Canvas, or Deck", "[["],
                   ["Study Mode: Reveal Answer", "Space or Enter"],
                   [
                     "Study Mode: Rate Recall",

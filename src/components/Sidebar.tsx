@@ -2,13 +2,13 @@
 
 import React, { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
+  CalendarCheck,
   Check,
   ChevronDown,
   ChevronRight,
   ChevronsUpDown,
   Download,
   FolderOpen,
-  Layers,
   LayoutTemplate,
   PanelLeftClose,
   Plus,
@@ -55,7 +55,7 @@ interface SidebarProps {
   items: WorkspaceItem[];
   searchIndex?: WorkspaceSearchIndex;
   activeItemId: string | null;
-  activeView: "item" | "all" | "trash";
+  activeView: "item" | "all" | "review" | "trash";
   trashedCount: number;
   dueCountByDeck: Map<string, number>;
   totalDueCount: number;
@@ -68,6 +68,7 @@ interface SidebarProps {
   onCreateWorkspace: (name: string) => void;
   onSelectItem: (itemId: string) => void;
   onSelectAllView: () => void;
+  onSelectReviewView: () => void;
   onSelectTrashView: () => void;
   onOpenImport: () => void;
   onOpenTemplates: () => void;
@@ -79,6 +80,10 @@ interface SidebarProps {
   onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
   onToggleFavorite: (id: string) => void;
   onRenameItem: (id: string, title: string) => void;
+  onUpdateItemStyle: (
+    id: string,
+    style: { color?: string | null; icon?: string | null },
+  ) => void;
   onDuplicateItem: (id: string) => void;
   onPrintItem: (item: WorkspaceItem) => void;
   onDeleteItem: (id: string, descendantCount: number) => void;
@@ -103,6 +108,7 @@ export function Sidebar({
   onCreateWorkspace,
   onSelectItem,
   onSelectAllView,
+  onSelectReviewView,
   onSelectTrashView,
   onOpenImport,
   onOpenTemplates,
@@ -114,6 +120,7 @@ export function Sidebar({
   onCreateItem,
   onToggleFavorite,
   onRenameItem,
+  onUpdateItemStyle,
   onDuplicateItem,
   onPrintItem,
   onDeleteItem,
@@ -224,15 +231,6 @@ export function Sidebar({
       searchIndex,
     });
   }, [items, filterQuery, searchIndex]);
-
-  const firstDueDeckId = useMemo(() => {
-    for (const item of items) {
-      if (item.type === "deck" && (dueCountByDeck.get(item.id) ?? 0) > 0) {
-        return item.id;
-      }
-    }
-    return null;
-  }, [items, dueCountByDeck]);
 
   const startResize = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -467,23 +465,37 @@ export function Sidebar({
           </span>
         </button>
 
-        {firstDueDeckId && (
-          <button
-            type="button"
-            onClick={() => onSelectItem(firstDueDeckId)}
-            className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
-          >
-            <span className="flex items-center gap-2">
-              <Layers size={15} className="text-emerald-500" />
-              <span style={{ color: "var(--komra-text-primary)" }}>
-                Due Flashcards
-              </span>
+        <button
+          type="button"
+          onClick={onSelectReviewView}
+          style={{
+            backgroundColor:
+              activeView === "review" ? "var(--komra-bg-active)" : undefined,
+          }}
+          className="flex h-8 w-full items-center justify-between rounded-md px-2 text-[13px] transition-colors hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
+        >
+          <span className="flex items-center gap-2">
+            <CalendarCheck size={15} className="text-emerald-500" />
+            <span
+              className={activeView === "review" ? "font-medium" : ""}
+              style={{ color: "var(--komra-text-primary)" }}
+            >
+              Today&apos;s Review
             </span>
+          </span>
+          {totalDueCount > 0 ? (
             <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
               {totalDueCount} due
             </span>
-          </button>
-        )}
+          ) : (
+            <span
+              className="text-[11px]"
+              style={{ color: "var(--komra-text-muted)" }}
+            >
+              0
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Scrollable Sections: Filtered View OR Favorites + Organize Tree */}
@@ -521,7 +533,12 @@ export function Sidebar({
                       className="flex w-full flex-col rounded-md px-2 py-1.5 text-left hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
                     >
                       <span className="flex w-full items-center gap-2 text-[13px]">
-                        <ItemTypeIcon type={item.type} size={14} />
+                        <ItemTypeIcon
+                          type={item.type}
+                          icon={item.icon}
+                          color={item.color}
+                          size={14}
+                        />
                         <span
                           className="min-w-0 flex-1 truncate"
                           style={{ color: "var(--komra-text-primary)" }}
@@ -597,7 +614,12 @@ export function Sidebar({
                           }}
                           className="group flex h-7 cursor-pointer items-center gap-2 rounded-md px-2 text-[12.5px] hover:bg-black/[0.045] dark:hover:bg-white/[0.06]"
                         >
-                          <ItemTypeIcon type={fav.type} size={13.5} />
+                          <ItemTypeIcon
+                            type={fav.type}
+                            icon={fav.icon}
+                            color={fav.color}
+                            size={13.5}
+                          />
                           <span
                             className="min-w-0 flex-1 truncate"
                             style={{
@@ -753,6 +775,7 @@ export function Sidebar({
                         }
                         onToggleFavorite={onToggleFavorite}
                         onRename={onRenameItem}
+                        onUpdateStyle={onUpdateItemStyle}
                         onDuplicate={onDuplicateItem}
                         onPrint={onPrintItem}
                         onDelete={onDeleteItem}

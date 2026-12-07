@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Folder, Plus, Search, Star, Trash2 } from "lucide-react";
+import { Palette, Plus, Search, Star, Trash2 } from "lucide-react";
+import { resolveSubjectColor } from "@/lib/subject-themes";
 import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
 import { ItemTypeIcon, itemTypeLabel } from "./ItemTypeIcon";
 import { CreateItemPopover } from "./CreateItemPopover";
+import { SubjectStylePicker } from "./SubjectStylePicker";
 
 interface AllItemsViewProps {
   items: WorkspaceItem[];
@@ -12,6 +14,10 @@ interface AllItemsViewProps {
   dueCountByDeck: Map<string, number>;
   onSelectItem: (id: string) => void;
   onRenameItem?: (id: string, title: string) => void;
+  onUpdateItemStyle?: (
+    id: string,
+    style: { color?: string | null; icon?: string | null },
+  ) => void;
   onToggleFavorite: (id: string) => void;
   onDeleteItem: (id: string, descendantCount: number) => void;
   onCreateItem: (parentId: string | null, type: WorkspaceItemType) => void;
@@ -46,6 +52,7 @@ export function AllItemsView({
   dueCountByDeck,
   onSelectItem,
   onRenameItem,
+  onUpdateItemStyle,
   onToggleFavorite,
   onDeleteItem,
   onCreateItem,
@@ -53,6 +60,7 @@ export function AllItemsView({
   const [tab, setTab] = useState<FilterTab>("all");
   const [query, setQuery] = useState("");
   const [createAnchor, setCreateAnchor] = useState<DOMRect | null>(null);
+  const [showStylePicker, setShowStylePicker] = useState(false);
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(folderItem?.title ?? "");
 
@@ -117,11 +125,47 @@ export function AllItemsView({
     <div className="komra-scroll h-full w-full overflow-y-auto">
       <div className="mx-auto max-w-[960px] px-5 py-7 sm:px-10">
         {folderItem && (
-          <div className="mb-6">
-            <div className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-amber-500">
-              <Folder size={14} />
-              <span>Directory</span>
+          <div className="relative mb-6">
+            <div className="mb-1.5 flex items-center gap-2 text-[12px] font-medium">
+              <span
+                className="flex items-center gap-1.5"
+                style={{ color: resolveSubjectColor(folderItem.color).hex }}
+              >
+                <ItemTypeIcon
+                  type="folder"
+                  icon={folderItem.icon}
+                  color={folderItem.color}
+                  size={14}
+                />
+                <span>Subject / Directory</span>
+              </span>
+              {onUpdateItemStyle && (
+                <button
+                  type="button"
+                  onClick={() => setShowStylePicker((v) => !v)}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-[var(--komra-text-muted)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+                >
+                  <Palette size={11} />
+                  Customize
+                </button>
+              )}
             </div>
+            {showStylePicker && onUpdateItemStyle && (
+              <div
+                style={{
+                  backgroundColor: "var(--komra-bg-elevated)",
+                  borderColor: "var(--komra-border-strong)",
+                  boxShadow: "var(--komra-shadow-popover)",
+                }}
+                className="absolute top-7 left-0 z-30 w-56 rounded-xl border p-1.5"
+              >
+                <SubjectStylePicker
+                  color={folderItem.color}
+                  icon={folderItem.icon}
+                  onChange={(next) => onUpdateItemStyle(folderItem.id, next)}
+                />
+              </div>
+            )}
             <input
               value={isEditingTitle ? titleDraft : folderItem.title}
               onFocus={() => {
@@ -257,7 +301,12 @@ export function AllItemsView({
                       }}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
                     >
-                      <ItemTypeIcon type={item.type} size={16} />
+                      <ItemTypeIcon
+                        type={item.type}
+                        icon={item.icon}
+                        color={item.color}
+                        size={16}
+                      />
                     </div>
 
                     <div className="min-w-0 flex-1">

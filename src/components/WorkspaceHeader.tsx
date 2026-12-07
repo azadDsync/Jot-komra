@@ -30,7 +30,7 @@ interface WorkspaceHeaderProps {
   workspace: Workspace | null;
   items: WorkspaceItem[];
   activeItem: WorkspaceItem | null;
-  activeView: "item" | "all" | "trash";
+  activeView: "item" | "all" | "review" | "trash";
   isSidebarCollapsed: boolean;
   isSaving: boolean;
   onExpandSidebar: () => void;
@@ -173,7 +173,9 @@ export function WorkspaceHeader({
             {workspace?.name ?? "Komra"}
           </button>
 
-          {activeView === "all" || activeView === "trash" ? (
+          {activeView === "all" ||
+          activeView === "review" ||
+          activeView === "trash" ? (
             <>
               <ChevronRight
                 size={13}
@@ -183,7 +185,11 @@ export function WorkspaceHeader({
                 className="font-semibold"
                 style={{ color: "var(--komra-text-primary)" }}
               >
-                {activeView === "trash" ? "Trash" : "All Items"}
+                {activeView === "trash"
+                  ? "Trash"
+                  : activeView === "review"
+                    ? "Today's Review"
+                    : "All Items"}
               </span>
             </>
           ) : (
@@ -241,7 +247,12 @@ export function WorkspaceHeader({
                           : "var(--komra-text-secondary)",
                       }}
                     >
-                      <ItemTypeIcon type={crumb.type} size={13.5} />
+                      <ItemTypeIcon
+                        type={crumb.type}
+                        icon={crumb.icon}
+                        color={crumb.color}
+                        size={13.5}
+                      />
                       <span className="truncate">{crumb.title}</span>
                     </button>
                   )}

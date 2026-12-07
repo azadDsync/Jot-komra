@@ -154,7 +154,12 @@ function CommandSearchInner({
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex min-w-0 items-center gap-2.5">
-                      <ItemTypeIcon type={item.type} size={15} />
+                      <ItemTypeIcon
+                        type={item.type}
+                        icon={item.icon}
+                        color={item.color}
+                        size={15}
+                      />
                       <span
                         className="truncate text-[13.5px] font-medium"
                         style={{ color: "var(--komra-text-primary)" }}

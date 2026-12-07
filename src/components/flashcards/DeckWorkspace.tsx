@@ -3,15 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  ArrowLeft,
-  CheckCircle2,
+  ArrowUpRight,
   Clock,
   Edit3,
   FileStack,
   Layers,
   Play,
   Plus,
-  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -24,72 +22,36 @@ import {
   resolveDeckTypography,
   TEXT_SIZE_OPTIONS,
 } from "@/lib/flashcards";
-import {
-  formatStoredInterval,
-  getCardStageLabel,
-  previewCardRatings,
-} from "@/lib/srs";
+import { formatStoredInterval, getCardStageLabel } from "@/lib/srs";
 import type {
   DeckTypographyStyle,
   Flashcard,
   FlashcardDrawingData,
   FlashcardImageAttachment,
-  RatingChoice,
   WorkspaceItem,
 } from "@/lib/types";
 import {
   createFlashcard,
   deleteFlashcard,
   getPreference,
-  reviewFlashcard,
   savePreference,
   updateFlashcardContent,
 } from "@/lib/workspace-actions";
+import type { BacklinkEntry } from "@/lib/links";
+import { BacklinksPanel } from "../BacklinksPanel";
 import { BulkCreateCardsModal } from "./BulkCreateCardsModal";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
 import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
 import { FlashcardSideEditor } from "./FlashcardSideEditor";
+import { FlashcardStudySession } from "./FlashcardStudySession";
 
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
+  itemsById?: Map<string, WorkspaceItem>;
+  backlinks?: BacklinkEntry[];
   onRenameDeck: (id: string, title: string) => void;
+  onSelectItem?: (id: string) => void;
 }
-
-const RATING_BUTTONS: {
-  rating: RatingChoice;
-  label: string;
-  shortcut: string;
-  className: string;
-}[] = [
-  {
-    rating: "again",
-    label: "Again",
-    shortcut: "1",
-    className:
-      "border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400",
-  },
-  {
-    rating: "hard",
-    label: "Hard",
-    shortcut: "2",
-    className:
-      "border-amber-500/30 bg-amber-500/10 text-amber-600 hover:bg-amber-500/20 dark:text-amber-400",
-  },
-  {
-    rating: "good",
-    label: "Good",
-    shortcut: "3",
-    className:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20 dark:text-emerald-400",
-  },
-  {
-    rating: "easy",
-    label: "Easy",
-    shortcut: "4",
-    className:
-      "border-sky-500/30 bg-sky-500/10 text-sky-600 hover:bg-sky-500/20 dark:text-sky-400",
-  },
-];
 
 function formatNextDueLabel(nextReviewDate: number, nowMs: number): string {
   if (nextReviewDate <= nowMs) return "Due now";
@@ -106,7 +68,10 @@ function formatNextDueLabel(nextReviewDate: number, nowMs: number): string {
 
 export function DeckWorkspace({
   deckItem,
+  itemsById,
+  backlinks = [],
   onRenameDeck,
+  onSelectItem,
 }: DeckWorkspaceProps) {
   const rawCards = useLiveQuery(
     () => db.flashcards.where("deckId").equals(deckItem.id).toArray(),
@@ -139,21 +104,7 @@ export function DeckWorkspace({
     useState<DeckTypographyStyle>(DEFAULT_DECK_STYLE);
 
   const [mode, setMode] = useState<"overview" | "study">("overview");
-  const [sessionQueue, setSessionQueue] = useState<Flashcard[]>([]);
-  const [sessionInitialTotal, setSessionInitialTotal] = useState(0);
-  const [sessionIndex, setSessionIndex] = useState(0);
-  const [completedUniqueIds, setCompletedUniqueIds] = useState<string[]>([]);
-  const [requeuedIds, setRequeuedIds] = useState<string[]>([]);
-  const [isFlipped, setIsFlipped] = useState(false);
-  const [sessionCounts, setSessionCounts] = useState<
-    Record<RatingChoice, number>
-  >({
-    again: 0,
-    hard: 0,
-    good: 0,
-    easy: 0,
-  });
-  const [againIds, setAgainIds] = useState<string[]>([]);
+  const [studyInitialCards, setStudyInitialCards] = useState<Flashcard[]>([]);
 
   useEffect(() => {
     const interval = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -213,109 +164,11 @@ export function DeckWorkspace({
             .sort((a, b) => a.nextReviewDate - b.nextReviewDate);
 
       if (source.length === 0) return;
-      setSessionQueue(source);
-      setSessionInitialTotal(source.length);
-      setSessionIndex(0);
-      setCompletedUniqueIds([]);
-      setRequeuedIds([]);
-      setIsFlipped(false);
-      setSessionCounts({ again: 0, hard: 0, good: 0, easy: 0 });
-      setAgainIds([]);
+      setStudyInitialCards(source);
       setMode("study");
     },
     [cards],
   );
-
-  const currentStudyCard =
-    mode === "study" && sessionIndex < sessionQueue.length
-      ? sessionQueue[sessionIndex]
-      : null;
-
-  const ratingPreviews = useMemo(() => {
-    if (!currentStudyCard) return null;
-    return previewCardRatings(currentStudyCard.fsrsCard, new Date(nowMs));
-  }, [currentStudyCard, nowMs]);
-
-  const handleRateCard = useCallback(
-    async (rating: RatingChoice) => {
-      if (!currentStudyCard) return;
-      const updated = await reviewFlashcard(currentStudyCard.id, rating);
-      setNowMs(Date.now());
-      setSessionCounts((prev) => ({
-        ...prev,
-        [rating]: prev[rating] + 1,
-      }));
-      if (rating === "again") {
-        setAgainIds((prev) =>
-          prev.includes(currentStudyCard.id)
-            ? prev
-            : [...prev, currentStudyCard.id],
-        );
-        setRequeuedIds((prev) =>
-          prev.includes(currentStudyCard.id)
-            ? prev
-            : [...prev, currentStudyCard.id],
-        );
-        if (updated) {
-          setSessionQueue((prev) => {
-            const insertAt = Math.min(prev.length, sessionIndex + 4);
-            const next = [...prev];
-            next.splice(insertAt, 0, updated);
-            return next;
-          });
-        }
-      } else {
-        setCompletedUniqueIds((prev) =>
-          prev.includes(currentStudyCard.id)
-            ? prev
-            : [...prev, currentStudyCard.id],
-        );
-      }
-      setIsFlipped(false);
-      setSessionIndex((idx) => idx + 1);
-    },
-    [currentStudyCard, sessionIndex],
-  );
-
-  useEffect(() => {
-    if (mode !== "study") return;
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
-
-      if (!currentStudyCard) return;
-
-      if (e.key === " " || e.key === "Enter") {
-        e.preventDefault();
-        if (!isFlipped) setIsFlipped(true);
-        return;
-      }
-
-      if (isFlipped) {
-        if (e.key === "1") {
-          e.preventDefault();
-          void handleRateCard("again");
-        } else if (e.key === "2") {
-          e.preventDefault();
-          void handleRateCard("hard");
-        } else if (e.key === "3") {
-          e.preventDefault();
-          void handleRateCard("good");
-        } else if (e.key === "4") {
-          e.preventDefault();
-          void handleRateCard("easy");
-        }
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, currentStudyCard, isFlipped, handleRateCard]);
 
   const openAddCard = () => {
     setEditingCardId(null);
@@ -403,320 +256,20 @@ export function DeckWorkspace({
   };
 
   if (mode === "study") {
-    const total = sessionQueue.length;
-    const uniqueTotal = sessionInitialTotal || total;
-    const progressPct =
-      uniqueTotal > 0
-        ? Math.min(100, Math.round((completedUniqueIds.length / uniqueTotal) * 100))
-        : 100;
-    const isCurrentRequeued =
-      currentStudyCard !== null && requeuedIds.includes(currentStudyCard.id);
-
     return (
-      <div className="komra-scroll flex h-full w-full flex-col overflow-y-auto px-4 py-6 sm:px-8">
-        <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col">
-          <div className="mb-6 flex shrink-0 items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setNowMs(Date.now());
-                setMode("overview");
-              }}
-              className="flex items-center gap-1.5 rounded-lg border border-[var(--komra-border)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--komra-text-secondary)] transition-colors hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
-            >
-              <ArrowLeft size={14} />
-              Back to Deck
-            </button>
-
-            <div className="text-center">
-              <div
-                className="text-[13px] font-semibold"
-                style={{ color: "var(--komra-text-primary)" }}
-              >
-                {deckItem.title}
-              </div>
-              <div
-                className="text-[11px]"
-                style={{ color: "var(--komra-text-muted)" }}
-              >
-                {currentStudyCard
-                  ? `Card ${sessionIndex + 1} of ${total}`
-                  : `Completed ${uniqueTotal} cards`}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <DeckTypographyPopover
-                style={deckStyle}
-                onChange={handleChangeDeckStyle}
-              />
-              <div
-                className="text-[12px] font-medium"
-                style={{ color: "var(--komra-text-secondary)" }}
-              >
-                {progressPct}%
-              </div>
-            </div>
-          </div>
-
-          <div className="mb-8 h-1.5 w-full shrink-0 overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.1]">
-            {progressPct > 0 && (
-              <div
-                className="h-full rounded-full bg-[var(--komra-accent)] transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
-              />
-            )}
-          </div>
-
-          {currentStudyCard ? (
-            <div className="flex flex-1 flex-col items-center justify-center pb-8">
-              <div
-                onClick={() => {
-                  if (!isFlipped) setIsFlipped(true);
-                }}
-                style={{
-                  backgroundColor: "var(--komra-bg-elevated)",
-                  borderColor: "var(--komra-border-strong)",
-                }}
-                className={`relative flex min-h-[300px] w-full flex-col justify-between rounded-2xl border p-6 shadow-sm transition-all sm:p-10 ${
-                  !isFlipped
-                    ? "cursor-pointer hover:border-[var(--komra-accent)]"
-                    : ""
-                }`}
-              >
-                <div className="flex items-center justify-between text-[11px]">
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="rounded-full px-2.5 py-0.5 font-medium"
-                      style={{
-                        backgroundColor: "var(--komra-bg-secondary)",
-                        color: "var(--komra-text-secondary)",
-                      }}
-                    >
-                      {isFlipped ? "Answer" : "Prompt"}
-                    </span>
-                    {isCurrentRequeued && (
-                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-semibold text-amber-600 dark:text-amber-400">
-                        Re-queued
-                      </span>
-                    )}
-                  </div>
-                  <span style={{ color: "var(--komra-text-muted)" }}>
-                    Reps: {currentStudyCard.repetitions} · Ease:{" "}
-                    {currentStudyCard.easeFactor.toFixed(2)}
-                  </span>
-                </div>
-
-                <div className="my-6 flex flex-col items-center justify-center">
-                  {(() => {
-                    const cardTypography = resolveDeckTypography(
-                      deckStyle,
-                      currentStudyCard.cardStyle,
-                    );
-                    if (!isFlipped) {
-                      return (
-                        <div className="w-full max-w-[620px]">
-                          <FlashcardMarkdown
-                            content={currentStudyCard.front}
-                            typography={cardTypography}
-                            context="study"
-                          />
-                          <FlashcardMediaView
-                            images={currentStudyCard.frontImages}
-                            drawing={currentStudyCard.frontDrawing}
-                          />
-                        </div>
-                      );
-                    }
-                    return (
-                      <div className="w-full max-w-[620px] space-y-5">
-                        <div style={{ color: "var(--komra-text-muted)" }}>
-                          <FlashcardMarkdown
-                            content={currentStudyCard.front}
-                            typography={{
-                              ...cardTypography,
-                              fontSize: "sm",
-                            }}
-                            context="study"
-                          />
-                          <FlashcardMediaView
-                            images={currentStudyCard.frontImages}
-                            drawing={currentStudyCard.frontDrawing}
-                            compact
-                          />
-                        </div>
-                        <div
-                          className="mx-auto h-px w-16"
-                          style={{
-                            backgroundColor: "var(--komra-border-strong)",
-                          }}
-                        />
-                        <div style={{ color: "var(--komra-text-primary)" }}>
-                          <FlashcardMarkdown
-                            content={currentStudyCard.back}
-                            typography={cardTypography}
-                            context="study"
-                          />
-                          <FlashcardMediaView
-                            images={currentStudyCard.backImages}
-                            drawing={currentStudyCard.backDrawing}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="flex justify-center">
-                  {!isFlipped ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsFlipped(true);
-                      }}
-                      className="rounded-xl bg-[var(--komra-accent)] px-6 py-2.5 text-[13.5px] font-semibold text-white shadow-xs transition-colors hover:bg-[var(--komra-accent-hover)]"
-                    >
-                      Show Answer{" "}
-                      <span className="ml-1.5 rounded bg-white/20 px-1.5 py-0.5 text-[11px]">
-                        Space
-                      </span>
-                    </button>
-                  ) : (
-                    <span
-                      className="text-[11.5px]"
-                      style={{ color: "var(--komra-text-muted)" }}
-                    >
-                      Rate how well you recalled this card (keys 1–4)
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {isFlipped && ratingPreviews && (
-                <div className="mt-5 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-4">
-                  {RATING_BUTTONS.map((btn) => (
-                    <button
-                      key={btn.rating}
-                      type="button"
-                      onClick={() => void handleRateCard(btn.rating)}
-                      className={`flex flex-col items-center justify-center rounded-xl border px-3 py-3 transition-all ${btn.className}`}
-                    >
-                      <span className="flex items-center gap-1.5 text-[14px] font-semibold">
-                        {btn.label}
-                        <span className="rounded bg-black/10 px-1.5 py-0.2 text-[10px] dark:bg-white/10">
-                          {btn.shortcut}
-                        </span>
-                      </span>
-                      <span className="mt-0.5 text-[11.5px] opacity-85">
-                        {ratingPreviews[btn.rating].intervalLabel}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ) : (
-            <div
-              style={{
-                backgroundColor: "var(--komra-bg-elevated)",
-                borderColor: "var(--komra-border)",
-              }}
-              className="mx-auto my-auto flex w-full max-w-[520px] flex-col items-center rounded-2xl border p-8 text-center"
-            >
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                <CheckCircle2 size={26} />
-              </div>
-              <h2
-                className="text-[20px] font-bold"
-                style={{ color: "var(--komra-text-primary)" }}
-              >
-                Session Complete
-              </h2>
-              <p
-                className="mt-1 text-[13.5px]"
-                style={{ color: "var(--komra-text-secondary)" }}
-              >
-                You completed {uniqueTotal}{" "}
-                {uniqueTotal === 1 ? "card" : "cards"} in{" "}
-                <strong>{deckItem.title}</strong>.
-              </p>
-
-              <div className="mt-6 grid w-full grid-cols-4 gap-2 text-center">
-                <div className="rounded-lg bg-rose-500/10 p-2.5">
-                  <div className="text-[16px] font-bold text-rose-500">
-                    {sessionCounts.again}
-                  </div>
-                  <div className="text-[11px] text-[var(--komra-text-muted)]">
-                    Again
-                  </div>
-                </div>
-                <div className="rounded-lg bg-amber-500/10 p-2.5">
-                  <div className="text-[16px] font-bold text-amber-500">
-                    {sessionCounts.hard}
-                  </div>
-                  <div className="text-[11px] text-[var(--komra-text-muted)]">
-                    Hard
-                  </div>
-                </div>
-                <div className="rounded-lg bg-emerald-500/10 p-2.5">
-                  <div className="text-[16px] font-bold text-emerald-500">
-                    {sessionCounts.good}
-                  </div>
-                  <div className="text-[11px] text-[var(--komra-text-muted)]">
-                    Good
-                  </div>
-                </div>
-                <div className="rounded-lg bg-sky-500/10 p-2.5">
-                  <div className="text-[16px] font-bold text-sky-500">
-                    {sessionCounts.easy}
-                  </div>
-                  <div className="text-[11px] text-[var(--komra-text-muted)]">
-                    Easy
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                {againIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const missed = await db.flashcards
-                        .where("id")
-                        .anyOf(againIds)
-                        .toArray();
-                      if (missed.length === 0) return;
-                      setSessionQueue(missed);
-                      setSessionInitialTotal(missed.length);
-                      setSessionIndex(0);
-                      setCompletedUniqueIds([]);
-                      setRequeuedIds([]);
-                      setIsFlipped(false);
-                      setAgainIds([]);
-                    }}
-                    className="flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-[13px] font-medium text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
-                  >
-                    <RotateCcw size={14} />
-                    Review Missed ({againIds.length})
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setNowMs(Date.now());
-                    setMode("overview");
-                  }}
-                  className="rounded-lg bg-[var(--komra-accent)] px-5 py-2 text-[13px] font-semibold text-white hover:bg-[var(--komra-accent-hover)]"
-                >
-                  Back to Deck Overview
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <FlashcardStudySession
+        initialCards={studyInitialCards}
+        sessionTitle={deckItem.title}
+        backLabel="Back to Deck"
+        itemsById={itemsById}
+        defaultDeckStyle={deckStyle}
+        onChangeDeckStyle={handleChangeDeckStyle}
+        onNavigateToItem={onSelectItem}
+        onExit={() => {
+          setNowMs(Date.now());
+          setMode("overview");
+        }}
+      />
     );
   }
 
@@ -1171,6 +724,24 @@ export function DeckWorkspace({
                       <span>Ease: {card.easeFactor.toFixed(2)}</span>
                       <span>·</span>
                       <span>Reps: {card.repetitions}</span>
+                      {card.sourceItemId &&
+                        itemsById?.get(card.sourceItemId) &&
+                        !itemsById.get(card.sourceItemId)?.trashedAt && (
+                          <>
+                            <span>·</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onSelectItem?.(card.sourceItemId!)
+                              }
+                              title={card.sourceExcerpt || undefined}
+                              className="inline-flex items-center gap-1 font-medium text-[var(--komra-accent)] hover:underline"
+                            >
+                              From: {itemsById.get(card.sourceItemId)!.title}
+                              <ArrowUpRight size={11} />
+                            </button>
+                          </>
+                        )}
                     </div>
                   </div>
                 );
@@ -1178,6 +749,10 @@ export function DeckWorkspace({
             </div>
           )}
         </div>
+
+        {onSelectItem && (
+          <BacklinksPanel backlinks={backlinks} onSelectItem={onSelectItem} />
+        )}
       </div>
 
       <BulkCreateCardsModal

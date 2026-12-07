@@ -21,6 +21,7 @@ import {
 import type { WorkspaceItem, WorkspaceItemType } from "@/lib/types";
 import { exportWorkspaceItem } from "@/lib/exporters";
 import { ItemTypeIcon } from "./ItemTypeIcon";
+import { SubjectStylePicker } from "./SubjectStylePicker";
 
 interface SidebarTreeItemProps {
   item: WorkspaceItem;
@@ -28,7 +29,7 @@ interface SidebarTreeItemProps {
   childrenByParent: Map<string | null, WorkspaceItem[]>;
   expandedIds: Set<string>;
   activeItemId: string | null;
-  activeView: "item" | "all" | "trash";
+  activeView: "item" | "all" | "review" | "trash";
   dueCountByDeck: Map<string, number>;
   draggingItemId: string | null;
   getDraggingItemId: () => string | null;
@@ -43,6 +44,10 @@ interface SidebarTreeItemProps {
   onCreateDirectChild: (parentId: string, type: WorkspaceItemType) => void;
   onToggleFavorite: (id: string) => void;
   onRename: (id: string, title: string) => void;
+  onUpdateStyle?: (
+    id: string,
+    style: { color?: string | null; icon?: string | null },
+  ) => void;
   onDuplicate: (id: string) => void;
   onPrint: (item: WorkspaceItem) => void;
   onDelete: (id: string, descendantCount: number) => void;
@@ -81,6 +86,7 @@ export function SidebarTreeItem({
   onCreateDirectChild,
   onToggleFavorite,
   onRename,
+  onUpdateStyle,
   onDuplicate,
   onPrint,
   onDelete,
@@ -123,7 +129,7 @@ export function SidebarTreeItem({
   const menuPos = useMemo(() => {
     if (!contextMenuRect) return { top: 0, left: 0 };
     const width = 216;
-    const height = isFolder ? 290 : 262;
+    const height = isFolder ? 395 : 262;
     const margin = 10;
     let left = contextMenuRect.left;
     let top = contextMenuRect.bottom + 4;
@@ -283,7 +289,13 @@ export function SidebarTreeItem({
           />
         </button>
 
-        <ItemTypeIcon type={item.type} isOpen={isExpanded} size={14} />
+        <ItemTypeIcon
+          type={item.type}
+          icon={item.icon}
+          color={item.color}
+          isOpen={isExpanded}
+          size={14}
+        />
 
         {isRenaming ? (
           <input
@@ -567,6 +579,25 @@ export function SidebarTreeItem({
                   <Layers size={14} className="text-emerald-500" />
                   Flashcard Deck
                 </button>
+                {onUpdateStyle && (
+                  <>
+                    <div
+                      className="my-1 border-t"
+                      style={{ borderColor: "var(--komra-border)" }}
+                    />
+                    <div
+                      className="px-2.5 pt-1 text-[10px] font-medium tracking-wider uppercase"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      Subject Style
+                    </div>
+                    <SubjectStylePicker
+                      color={item.color}
+                      icon={item.icon}
+                      onChange={(next) => onUpdateStyle(item.id, next)}
+                    />
+                  </>
+                )}
               </>
             )}
 
@@ -632,6 +663,7 @@ export function SidebarTreeItem({
                 onCreateDirectChild={onCreateDirectChild}
                 onToggleFavorite={onToggleFavorite}
                 onRename={onRename}
+                onUpdateStyle={onUpdateStyle}
                 onDuplicate={onDuplicate}
                 onPrint={onPrint}
                 onDelete={onDelete}

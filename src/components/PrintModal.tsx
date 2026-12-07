@@ -8,6 +8,7 @@ import {
   DEFAULT_DECK_STYLE,
   resolveDeckTypography,
 } from "@/lib/flashcards";
+import { resolveWikiLinksInBlocksForExport } from "@/lib/links";
 import {
   buildPrintableCardPages,
   getPaperDimensionsMm,
@@ -258,10 +259,18 @@ function PrintModalInner({
           setDeckStyle(resolveDeckTypography(savedStyle));
         } else {
           if (item.type === "text") {
-            const textRecord = await loadTextContent(item.id);
-            const blocks = Array.isArray(textRecord?.blocks)
+            const [textRecord, wsItems] = await Promise.all([
+              loadTextContent(item.id),
+              db.items.where("workspaceId").equals(item.workspaceId).toArray(),
+            ]);
+            const itemsById = new Map(wsItems.map((entry) => [entry.id, entry]));
+            const rawBlocks = Array.isArray(textRecord?.blocks)
               ? textRecord.blocks
               : [];
+            const blocks = resolveWikiLinksInBlocksForExport(
+              rawBlocks,
+              itemsById,
+            );
             const { BlockNoteEditor } = await import("@blocknote/core");
             const editor = BlockNoteEditor.create();
             const rawHtml = editor.blocksToFullHTML(blocks as never[]);
@@ -314,7 +323,7 @@ function PrintModalInner({
       cancelled = true;
       if (svgBlobUrl) URL.revokeObjectURL(svgBlobUrl);
     };
-  }, [item.id, item.type]);
+  }, [item.id, item.type, item.workspaceId]);
 
   const cardSheets = useMemo(() => {
     if (item.type !== "deck") return [];

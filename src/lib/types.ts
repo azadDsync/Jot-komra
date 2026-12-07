@@ -10,6 +10,16 @@ export type CardFontFamily = "sans" | "serif" | "mono" | "handwritten";
 export type CardTextSize = "sm" | "md" | "lg" | "xl";
 export type CardTextAlign = "center" | "left";
 
+export type ReadingWidth = "narrow" | "comfortable" | "wide";
+export type ReadingFont = "sans" | "serif";
+export type ReadingLineHeight = "normal" | "relaxed";
+
+export interface ReadingPreferences {
+  width: ReadingWidth;
+  font: ReadingFont;
+  lineHeight: ReadingLineHeight;
+}
+
 export interface DeckTypographyStyle {
   fontFamily: CardFontFamily;
   fontSize: CardTextSize;
@@ -46,6 +56,8 @@ export interface WorkspaceItem {
   isFavorite: boolean;
   editorMode: TextEditorMode;
   order: number;
+  color?: string;
+  icon?: string;
   trashedAt?: number | null;
   createdAt: number;
   updatedAt: number;
@@ -88,6 +100,8 @@ export interface Flashcard {
   frontDrawing?: FlashcardDrawingData | null;
   backDrawing?: FlashcardDrawingData | null;
   cardStyle?: Partial<DeckTypographyStyle>;
+  sourceItemId?: string | null;
+  sourceExcerpt?: string;
   nextReviewDate: number;
   interval: number;
   easeFactor: number;

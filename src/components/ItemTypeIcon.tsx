@@ -1,29 +1,95 @@
 import React from "react";
-import { FileText, Folder, FolderOpen, Layers, PenTool } from "lucide-react";
+import {
+  Atom,
+  Bookmark,
+  BookOpen,
+  Brain,
+  Calculator,
+  Code2,
+  FileText,
+  FlaskConical,
+  Folder,
+  FolderOpen,
+  Globe,
+  Layers,
+  Music,
+  PenTool,
+} from "lucide-react";
+import { resolveSubjectColor } from "@/lib/subject-themes";
 import type { WorkspaceItemType } from "@/lib/types";
+
+export function SubjectFolderGlyph({
+  icon,
+  size = 15,
+  isOpen = false,
+  color,
+  className = "",
+}: {
+  icon?: string;
+  size?: number;
+  isOpen?: boolean;
+  color?: string;
+  className?: string;
+}) {
+  const colorStyle = color
+    ? { color: resolveSubjectColor(color).hex }
+    : undefined;
+  const baseClass = `shrink-0 ${color ? "" : "text-amber-500"} ${className}`;
+
+  switch (icon) {
+    case "book":
+      return <BookOpen size={size} style={colorStyle} className={baseClass} />;
+    case "atom":
+      return <Atom size={size} style={colorStyle} className={baseClass} />;
+    case "flask":
+      return (
+        <FlaskConical size={size} style={colorStyle} className={baseClass} />
+      );
+    case "calculator":
+      return <Calculator size={size} style={colorStyle} className={baseClass} />;
+    case "code":
+      return <Code2 size={size} style={colorStyle} className={baseClass} />;
+    case "globe":
+      return <Globe size={size} style={colorStyle} className={baseClass} />;
+    case "music":
+      return <Music size={size} style={colorStyle} className={baseClass} />;
+    case "brain":
+      return <Brain size={size} style={colorStyle} className={baseClass} />;
+    case "bookmark":
+      return <Bookmark size={size} style={colorStyle} className={baseClass} />;
+    default:
+      return isOpen ? (
+        <FolderOpen size={size} style={colorStyle} className={baseClass} />
+      ) : (
+        <Folder size={size} style={colorStyle} className={baseClass} />
+      );
+  }
+}
 
 export function ItemTypeIcon({
   type,
   size = 15,
   isOpen = false,
+  icon,
+  color,
   className = "",
 }: {
   type: WorkspaceItemType;
   size?: number;
   isOpen?: boolean;
+  icon?: string;
+  color?: string;
   className?: string;
 }) {
   switch (type) {
     case "folder":
-      return isOpen ? (
-        <FolderOpen
+      return (
+        <SubjectFolderGlyph
+          icon={icon}
+          color={color}
+          isOpen={isOpen}
           size={size}
-          className={`shrink-0 text-amber-500 ${className}`}
-        />
-      ) : (
-        <Folder
-          size={size}
-          className={`shrink-0 text-amber-500 ${className}`}
+          className={className}
         />
       );
     case "text":

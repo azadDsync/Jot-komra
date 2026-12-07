@@ -171,7 +171,12 @@ export function TrashView({
                       }}
                       className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border"
                     >
-                      <ItemTypeIcon type={item.type} size={16} />
+                      <ItemTypeIcon
+                        type={item.type}
+                        icon={item.icon}
+                        color={item.color}
+                        size={16}
+                      />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
