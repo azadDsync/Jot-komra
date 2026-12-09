@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
@@ -10,6 +10,7 @@ import {
   FileUp,
   Highlighter,
   Layers,
+  MoveHorizontal,
   StickyNote,
   Trash2,
   ZoomIn,
@@ -17,6 +18,14 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import type { BacklinkEntry } from "@/lib/links";
+import {
+  DEFAULT_PDF_PAGE_SIZE,
+  clampPdfPage,
+  clampPdfScale,
+  computeFitWidthScale,
+  type PageSize,
+} from "@/lib/pdf-viewer";
+import type { PdfJumpRequest } from "./PdfViewerInner";
 import type {
   PdfHighlightColor,
   PdfHighlightRect,
@@ -87,9 +96,18 @@ export function PdfWorkspace({
     [item.id],
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const saveLastPageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
-  const [pageNumber, setPageNumber] = useState<number>(1);
+  const [pageNumber, setPageNumber] = useState<number | null>(null);
+  const [pageInputDraft, setPageInputDraft] = useState<string | null>(null);
+  const [jumpRequest, setJumpRequest] = useState<PdfJumpRequest | null>(null);
   const [pageCount, setPageCount] = useState<number>(1);
+  const [basePageSize, setBasePageSize] = useState<PageSize>(
+    DEFAULT_PDF_PAGE_SIZE,
+  );
   const [scale, setScale] = useState<number>(1.2);
   const [showHighlights, setShowHighlights] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
@@ -102,11 +120,46 @@ export function PdfWorkspace({
     targetId?: string;
   } | null>(null);
 
-  const effectivePage = docRecord?.lastPage
-    ? Math.max(1, Math.min(pageNumber || docRecord.lastPage, pageCount))
-    : Math.max(1, pageNumber);
+  useEffect(() => {
+    return () => {
+      if (saveLastPageTimerRef.current) {
+        clearTimeout(saveLastPageTimerRef.current);
+      }
+    };
+  }, []);
 
   const totalPages = Math.max(pageCount, docRecord?.pageCount ?? 1);
+  const effectivePage = clampPdfPage(
+    pageNumber ?? docRecord?.lastPage ?? 1,
+    totalPages,
+  );
+
+  const schedulePersistLastPage = useCallback(
+    (page: number) => {
+      if (saveLastPageTimerRef.current) {
+        clearTimeout(saveLastPageTimerRef.current);
+      }
+      saveLastPageTimerRef.current = setTimeout(() => {
+        void updatePdfLastPage(item.id, page);
+      }, 400);
+    },
+    [item.id],
+  );
+
+  const handleVisiblePageChange = useCallback(
+    (visiblePage: number) => {
+      const clamped = clampPdfPage(visiblePage, totalPages);
+      setPageNumber(clamped);
+      schedulePersistLastPage(clamped);
+    },
+    [totalPages, schedulePersistLastPage],
+  );
+
+  const handleFitWidth = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    setScale(computeFitWidthScale(container.clientWidth, basePageSize.width));
+  };
 
   const sortedHighlights = useMemo(() => {
     return [...(docRecord?.highlights ?? [])].sort(
@@ -141,9 +194,11 @@ export function PdfWorkspace({
   };
 
   const goToPage = (nextPage: number) => {
-    const clamped = Math.max(1, Math.min(nextPage, totalPages));
+    const clamped = clampPdfPage(nextPage, totalPages);
     setPageNumber(clamped);
-    void updatePdfLastPage(item.id, clamped);
+    setPageInputDraft(null);
+    setJumpRequest((prev) => ({ page: clamped, seq: (prev?.seq ?? 0) + 1 }));
+    schedulePersistLastPage(clamped);
   };
 
   const handleSendToNote = async (
@@ -265,12 +320,48 @@ export function PdfWorkspace({
               >
                 <ChevronLeft size={15} />
               </button>
-              <span
-                className="min-w-[82px] text-center font-medium"
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const parsed = Number.parseInt(pageInputDraft ?? "", 10);
+                  if (Number.isFinite(parsed)) {
+                    goToPage(parsed);
+                  } else {
+                    setPageInputDraft(null);
+                  }
+                }}
+                className="flex items-center gap-1 text-[12px] font-medium"
                 style={{ color: "var(--komra-text-primary)" }}
               >
-                Page {effectivePage} / {totalPages}
-              </span>
+                <span className="hidden sm:inline text-[var(--komra-text-muted)]">
+                  Page
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Current page number"
+                  value={pageInputDraft ?? String(effectivePage)}
+                  onFocus={() => setPageInputDraft(String(effectivePage))}
+                  onChange={(e) =>
+                    setPageInputDraft(e.target.value.replace(/[^\d]/g, ""))
+                  }
+                  onBlur={() => {
+                    const parsed = Number.parseInt(pageInputDraft ?? "", 10);
+                    if (Number.isFinite(parsed)) {
+                      goToPage(parsed);
+                    } else {
+                      setPageInputDraft(null);
+                    }
+                  }}
+                  className="komra-input h-6.5 w-11 rounded-md px-1 text-center font-mono text-[12px] font-semibold outline-none"
+                />
+                <span
+                  className="font-mono text-[11.5px]"
+                  style={{ color: "var(--komra-text-muted)" }}
+                >
+                  / {totalPages}
+                </span>
+              </form>
               <button
                 type="button"
                 onClick={() => goToPage(effectivePage + 1)}
@@ -288,29 +379,37 @@ export function PdfWorkspace({
 
               <button
                 type="button"
-                onClick={() =>
-                  setScale((s) => Math.max(0.7, Number((s - 0.15).toFixed(2))))
-                }
+                onClick={() => setScale((s) => clampPdfScale(s - 0.15))}
                 aria-label="Zoom out"
                 className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-secondary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
               >
                 <ZoomOut size={14} />
               </button>
-              <span
-                className="min-w-[44px] text-center text-[11.5px]"
-                style={{ color: "var(--komra-text-muted)" }}
-              >
-                {Math.round(scale * 100)}%
-              </span>
               <button
                 type="button"
-                onClick={() =>
-                  setScale((s) => Math.min(2.4, Number((s + 0.15).toFixed(2))))
-                }
+                title="Reset zoom to 100%"
+                onClick={() => setScale(1)}
+                className="min-w-[44px] rounded px-1 py-0.5 text-center font-mono text-[11.5px] hover:bg-black/5 dark:hover:bg-white/[0.06]"
+                style={{ color: "var(--komra-text-secondary)" }}
+              >
+                {Math.round(scale * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => setScale((s) => clampPdfScale(s + 0.15))}
                 aria-label="Zoom in"
                 className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--komra-text-secondary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
               >
                 <ZoomIn size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={handleFitWidth}
+                title="Fit page width"
+                className="hidden items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] sm:inline-flex dark:hover:bg-white/[0.06]"
+              >
+                <MoveHorizontal size={12.5} />
+                <span>Fit</span>
               </button>
             </div>
 
@@ -383,11 +482,17 @@ export function PdfWorkspace({
           )}
 
           <div className="flex min-h-0 flex-1 overflow-hidden">
-            <div className="komra-scroll flex-1 overflow-auto bg-zinc-200/70 p-4 sm:p-6 dark:bg-zinc-900/70">
+            <div
+              ref={scrollContainerRef}
+              className="komra-scroll flex-1 overflow-auto bg-black/[0.055] p-4 sm:p-6 dark:bg-black/35"
+            >
               <PdfViewerInner
                 dataUrl={docRecord.dataUrl}
-                pageNumber={effectivePage}
                 scale={scale}
+                currentPage={effectivePage}
+                initialPage={docRecord.lastPage ?? 1}
+                jumpRequest={jumpRequest}
+                scrollContainerRef={scrollContainerRef}
                 highlights={docRecord.highlights}
                 onPageCountResolved={(count) => {
                   setPageCount(count);
@@ -395,6 +500,8 @@ export function PdfWorkspace({
                     void db.pdfDocuments.update(item.id, { pageCount: count });
                   }
                 }}
+                onBasePageSizeResolved={setBasePageSize}
+                onVisiblePageChange={handleVisiblePageChange}
                 onAddHighlight={(page, text, color, rects) =>
                   addPdfHighlight(item.id, { page, text, color, rects })
                 }
