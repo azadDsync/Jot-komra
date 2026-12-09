@@ -177,9 +177,9 @@ export function FlashcardStudySession({
 
       if (!currentStudyCard) return;
 
-      if (e.key === " " || e.key === "Enter") {
+      if (e.key === " " || (e.key === "Enter" && !(e.target instanceof HTMLButtonElement))) {
         e.preventDefault();
-        if (!isFlipped) setIsFlipped(true);
+        setIsFlipped((prev) => !prev);
         return;
       }
 
@@ -429,51 +429,25 @@ export function FlashcardStudySession({
                     );
                   }
                   return (
-                    <div className="w-full max-w-[620px] space-y-5">
-                      <div style={{ color: "var(--komra-text-muted)" }}>
-                        <FlashcardCardSideView
-                          text={currentStudyCard.front}
-                          surface={currentStudyCard.frontSurface}
-                          textPlacement={currentStudyCard.frontTextPlacement}
-                          images={currentStudyCard.frontImages}
-                          drawing={currentStudyCard.frontDrawing}
-                          occlusion={
-                            currentStudyCard.kind === "image-occlusion"
-                              ? currentStudyCard.occlusion
-                              : undefined
-                          }
-                          occlusionSide="front"
-                          typography={{
-                            ...cardTypography,
-                            fontSize: "sm",
-                          }}
-                          context="study"
-                          compact
-                        />
-                      </div>
-                      <div
-                        className="mx-auto h-px w-16"
-                        style={{
-                          backgroundColor: "var(--komra-border-strong)",
-                        }}
+                    <div
+                      className="w-full max-w-[620px]"
+                      style={{ color: "var(--komra-text-primary)" }}
+                    >
+                      <FlashcardCardSideView
+                        text={currentStudyCard.back}
+                        surface={currentStudyCard.backSurface}
+                        textPlacement={currentStudyCard.backTextPlacement}
+                        images={currentStudyCard.backImages}
+                        drawing={currentStudyCard.backDrawing}
+                        occlusion={
+                          currentStudyCard.kind === "image-occlusion"
+                            ? currentStudyCard.occlusion
+                            : undefined
+                        }
+                        occlusionSide="back"
+                        typography={cardTypography}
+                        context="study"
                       />
-                      <div style={{ color: "var(--komra-text-primary)" }}>
-                        <FlashcardCardSideView
-                          text={currentStudyCard.back}
-                          surface={currentStudyCard.backSurface}
-                          textPlacement={currentStudyCard.backTextPlacement}
-                          images={currentStudyCard.backImages}
-                          drawing={currentStudyCard.backDrawing}
-                          occlusion={
-                            currentStudyCard.kind === "image-occlusion"
-                              ? currentStudyCard.occlusion
-                              : undefined
-                          }
-                          occlusionSide="back"
-                          typography={cardTypography}
-                          context="study"
-                        />
-                      </div>
                     </div>
                   );
                 })()}
@@ -496,12 +470,25 @@ export function FlashcardStudySession({
                   </button>
                 ) : (
                   <>
-                    <span
-                      className="text-[11.5px]"
-                      style={{ color: "var(--komra-text-muted)" }}
-                    >
-                      Rate how well you recalled this card (keys 1–4)
-                    </span>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <span
+                        className="text-[11.5px]"
+                        style={{ color: "var(--komra-text-muted)" }}
+                      >
+                        Rate how well you recalled this card (keys 1–4)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsFlipped(false);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-md border border-[var(--komra-border)] px-2 py-0.5 text-[11px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+                      >
+                        <RotateCcw size={10.5} />
+                        Show Front
+                      </button>
+                    </div>
                     {currentSourceItem && !currentSourceItem.trashedAt && (
                       <button
                         type="button"

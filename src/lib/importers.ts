@@ -1264,10 +1264,21 @@ async function formatAnkiCardWithMedia(params: {
     );
 
     const hasFrontSideRef = /\{\{FrontSide\}\}/i.test(tmpl.afmt);
-    const cleanedAfmt =
+    let cleanedAfmt =
       notetype.kind !== "cloze" && hasFrontSideRef
         ? tmpl.afmt.replace(/\{\{FrontSide\}\}(?:\s*<hr\b[^>]*>\s*)?/i, "")
         : tmpl.afmt;
+    if (notetype.kind !== "cloze") {
+      const answerHrMatch = cleanedAfmt.match(/<hr\b[^>]*\bid=["']?answer["']?[^>]*>/i);
+      if (answerHrMatch && answerHrMatch.index !== undefined) {
+        const afterHr = cleanedAfmt.slice(
+          answerHrMatch.index + answerHrMatch[0].length,
+        );
+        if (afterHr.trim().length > 0) {
+          cleanedAfmt = afterHr;
+        }
+      }
+    }
     const backHtml = expandTemplateString(
       cleanedAfmt,
       fieldMap,
