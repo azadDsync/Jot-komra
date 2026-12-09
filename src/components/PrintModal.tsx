@@ -29,11 +29,7 @@ import {
   loadCanvasScene,
   loadTextContent,
 } from "@/lib/workspace-actions";
-import {
-  FlashcardMarkdown,
-  FlashcardMediaView,
-} from "./flashcards/FlashcardMarkdown";
-import { ImageOcclusionView } from "./flashcards/ImageOcclusionView";
+import { FlashcardCardSideView } from "./flashcards/FlashcardMarkdown";
 
 interface PrintModalProps {
   isOpen: boolean;
@@ -116,24 +112,18 @@ function PrintableCardCell({
             </div>
           )}
           <div className="my-auto overflow-hidden">
-            <FlashcardMarkdown
-              content={card.front}
-              typography={printTypography}
-              context="overview"
-            />
-            {card.kind === "image-occlusion" && card.occlusion && (
-              <div className="mt-1 flex justify-center">
-                <ImageOcclusionView
-                  occlusion={card.occlusion}
-                  side="front"
-                  compact
-                  forceLight
-                />
-              </div>
-            )}
-            <FlashcardMediaView
+            <FlashcardCardSideView
+              text={card.front}
+              surface={card.frontSurface}
+              textPlacement={card.frontTextPlacement}
               images={card.frontImages}
               drawing={card.frontDrawing}
+              occlusion={
+                card.kind === "image-occlusion" ? card.occlusion : undefined
+              }
+              occlusionSide="front"
+              typography={printTypography}
+              context="overview"
               compact
               forceLight
               imgClassName="max-h-16 w-auto object-contain"
@@ -155,24 +145,18 @@ function PrintableCardCell({
             </div>
           )}
           <div className="my-auto overflow-hidden">
-            <FlashcardMarkdown
-              content={card.back}
-              typography={printTypography}
-              context="overview"
-            />
-            {card.kind === "image-occlusion" && card.occlusion && (
-              <div className="mt-1 flex justify-center">
-                <ImageOcclusionView
-                  occlusion={card.occlusion}
-                  side="back"
-                  compact
-                  forceLight
-                />
-              </div>
-            )}
-            <FlashcardMediaView
+            <FlashcardCardSideView
+              text={card.back}
+              surface={card.backSurface}
+              textPlacement={card.backTextPlacement}
               images={card.backImages}
               drawing={card.backDrawing}
+              occlusion={
+                card.kind === "image-occlusion" ? card.occlusion : undefined
+              }
+              occlusionSide="back"
+              typography={printTypography}
+              context="overview"
               compact
               forceLight
               imgClassName="max-h-16 w-auto object-contain"
@@ -205,24 +189,20 @@ function PrintableCardCell({
       )}
 
       <div className="my-auto overflow-hidden py-1">
-        <FlashcardMarkdown
-          content={text}
-          typography={printTypography}
-          context="overview"
-        />
-        {card.kind === "image-occlusion" && card.occlusion && (
-          <div className="mt-1 flex justify-center">
-            <ImageOcclusionView
-              occlusion={card.occlusion}
-              side={isFront ? "front" : "back"}
-              compact
-              forceLight
-            />
-          </div>
-        )}
-        <FlashcardMediaView
+        <FlashcardCardSideView
+          text={text}
+          surface={isFront ? card.frontSurface : card.backSurface}
+          textPlacement={
+            isFront ? card.frontTextPlacement : card.backTextPlacement
+          }
           images={images}
           drawing={drawing}
+          occlusion={
+            card.kind === "image-occlusion" ? card.occlusion : undefined
+          }
+          occlusionSide={isFront ? "front" : "back"}
+          typography={printTypography}
+          context="overview"
           compact
           forceLight
           imgClassName="max-h-20 w-auto object-contain"

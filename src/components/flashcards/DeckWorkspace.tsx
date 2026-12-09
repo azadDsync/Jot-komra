@@ -3,22 +3,29 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
+  ArrowLeftRight,
   ArrowUpRight,
   Clock,
   Edit3,
+  Eye,
   FileStack,
+  Image as ImageIcon,
   Layers,
+  PenTool,
   Play,
   Plus,
+  RotateCw,
   Search,
   Sparkles,
   Trash2,
+  Type,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import {
   DEFAULT_DECK_STYLE,
   FONT_FAMILY_OPTIONS,
   hasFlashcardSideContent,
+  isDrawingNonEmpty,
   nextAvailableClozeIndex,
   parseClozeIndices,
   renderClozeSides,
@@ -33,6 +40,9 @@ import type {
   FlashcardDrawingData,
   FlashcardImageAttachment,
   FlashcardKind,
+  FlashcardMediaPlacement,
+  FlashcardSideSurface,
+  ImageOcclusionTextAnnotation,
   OcclusionMaskBox,
   WorkspaceItem,
 } from "@/lib/types";
@@ -50,13 +60,19 @@ import type { BacklinkEntry } from "@/lib/links";
 import { BacklinksPanel } from "../BacklinksPanel";
 import { CoverBanner } from "../CoverBanner";
 import { ItemTagsControl } from "../ItemTagsControl";
+import { useTheme } from "../ThemeProvider";
 import { BulkCreateCardsModal } from "./BulkCreateCardsModal";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
-import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
-import { FlashcardSideEditor } from "./FlashcardSideEditor";
+import {
+  FlashcardCardSideView,
+  FlashcardMarkdown,
+} from "./FlashcardMarkdown";
+import {
+  FlashcardSideEditor,
+  type CanvasFlushHandle,
+} from "./FlashcardSideEditor";
 import { FlashcardStudySession } from "./FlashcardStudySession";
 import { ImageOcclusionEditor } from "./ImageOcclusionEditor";
-import { ImageOcclusionView } from "./ImageOcclusionView";
 
 interface DeckWorkspaceProps {
   deckItem: WorkspaceItem;
@@ -99,12 +115,33 @@ export function DeckWorkspace({
   const [titleDraft, setTitleDraft] = useState(deckItem.title);
   const [searchQuery, setSearchQuery] = useState("");
 
+  const { uiStyle } = useTheme();
+  const isNotebook = uiStyle === "notebook";
   const [showComposer, setShowComposer] = useState(false);
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [editingCardId, setEditingCardId] = useState<string | null>(null);
   const [composerKind, setComposerKind] = useState<FlashcardKind>("basic");
+  const [composerMode, setComposerMode] = useState<
+    "basic" | "canvas" | "cloze" | "image-occlusion"
+  >("basic");
   const [frontDraft, setFrontDraft] = useState("");
   const [backDraft, setBackDraft] = useState("");
+  const [frontSurface, setFrontSurface] =
+    useState<FlashcardSideSurface>("rich");
+  const [backSurface, setBackSurface] =
+    useState<FlashcardSideSurface>("rich");
+  const [frontTextPlacement, setFrontTextPlacement] =
+    useState<FlashcardMediaPlacement | null>(null);
+  const [backTextPlacement, setBackTextPlacement] =
+    useState<FlashcardMediaPlacement | null>(null);
+  const [activeCanvasSide, setActiveCanvasSide] = useState<"front" | "back">(
+    "front",
+  );
+  const [frontCanvasHasStrokes, setFrontCanvasHasStrokes] = useState(false);
+  const [backCanvasHasStrokes, setBackCanvasHasStrokes] = useState(false);
+  const [previewCardFlip, setPreviewCardFlip] = useState(false);
+  const [previewFlipped, setPreviewFlipped] = useState(false);
+
   const [clozeDraft, setClozeDraft] = useState("");
   const [clozeExtraNote, setClozeExtraNote] = useState("");
   const [clozeTargetEdit, setClozeTargetEdit] = useState<number>(1);
@@ -113,12 +150,17 @@ export function DeckWorkspace({
     undefined,
   );
   const [occlusionBoxes, setOcclusionBoxes] = useState<OcclusionMaskBox[]>([]);
+  const [occlusionAnnotations, setOcclusionAnnotations] = useState<
+    ImageOcclusionTextAnnotation[]
+  >([]);
   const [occlusionHideMode, setOcclusionHideMode] = useState<
     "hide-all-guess-one" | "hide-one"
   >("hide-all-guess-one");
   const [occlusionCaption, setOcclusionCaption] = useState("");
   const [occlusionActiveBoxId, setOcclusionActiveBoxId] = useState<string>("");
   const clozeTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const frontCanvasFlushRef = useRef<CanvasFlushHandle | null>(null);
+  const backCanvasFlushRef = useRef<CanvasFlushHandle | null>(null);
   const [frontImages, setFrontImages] = useState<FlashcardImageAttachment[]>([]);
   const [backImages, setBackImages] = useState<FlashcardImageAttachment[]>([]);
   const [frontDrawing, setFrontDrawing] = useState<FlashcardDrawingData | null>(
@@ -179,7 +221,23 @@ export function DeckWorkspace({
     if (!q) return sorted;
     return sorted.filter(
       (c) =>
-        c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q),
+        c.front.toLowerCase().includes(q) ||
+        c.back.toLowerCase().includes(q) ||
+        (c.clozeText && c.clozeText.toLowerCase().includes(q)) ||
+        (c.occlusion?.caption &&
+          c.occlusion.caption.toLowerCase().includes(q)) ||
+        Boolean(
+          c.occlusion?.annotations?.some((a) =>
+            a.text.toLowerCase().includes(q),
+          ),
+        ) ||
+        Boolean(
+          c.occlusion?.boxes?.some(
+            (b) =>
+              b.label?.toLowerCase().includes(q) ||
+              b.hint?.toLowerCase().includes(q),
+          ),
+        ),
     );
   }, [cards, searchQuery]);
 
@@ -200,17 +258,18 @@ export function DeckWorkspace({
     [cards],
   );
 
-  const openAddCard = () => {
-    setEditingCardId(null);
-    setComposerKind("basic");
+  const resetComposerDrafts = () => {
     setFrontDraft("");
     setBackDraft("");
+    setFrontTextPlacement(null);
+    setBackTextPlacement(null);
     setClozeDraft("");
     setClozeExtraNote("");
     setClozeTargetEdit(1);
     setOcclusionImageUrl("");
     setOcclusionImageName(undefined);
     setOcclusionBoxes([]);
+    setOcclusionAnnotations([]);
     setOcclusionHideMode("hide-all-guess-one");
     setOcclusionCaption("");
     setOcclusionActiveBoxId("");
@@ -218,22 +277,48 @@ export function DeckWorkspace({
     setBackImages([]);
     setFrontDrawing(null);
     setBackDrawing(null);
+    setFrontCanvasHasStrokes(false);
+    setBackCanvasHasStrokes(false);
     setCardStyleOverride(undefined);
+    setActiveCanvasSide("front");
+    setPreviewCardFlip(false);
+    setPreviewFlipped(false);
+  };
+
+  const openAddCard = () => {
+    setEditingCardId(null);
+    setComposerKind("basic");
+    setComposerMode("basic");
+    setFrontSurface("rich");
+    setBackSurface("rich");
+    resetComposerDrafts();
     setShowComposer(true);
   };
 
   const openEditCard = (card: Flashcard) => {
     setEditingCardId(card.id);
     const kind: FlashcardKind = card.kind ?? "basic";
+    const fSurf: FlashcardSideSurface = card.frontSurface ?? "rich";
+    const bSurf: FlashcardSideSurface = card.backSurface ?? "rich";
     setComposerKind(kind);
+    if (kind === "basic" && fSurf === "canvas" && bSurf === "canvas") {
+      setComposerMode("canvas");
+    } else {
+      setComposerMode(kind);
+    }
+    setFrontSurface(fSurf);
+    setBackSurface(bSurf);
     setFrontDraft(card.front);
     setBackDraft(card.back);
+    setFrontTextPlacement(card.frontTextPlacement ?? null);
+    setBackTextPlacement(card.backTextPlacement ?? null);
     setClozeDraft(card.clozeText ?? "");
     setClozeExtraNote("");
     setClozeTargetEdit(card.clozeTarget ?? 1);
     setOcclusionImageUrl(card.occlusion?.imageDataUrl ?? "");
     setOcclusionImageName(card.occlusion?.imageName);
     setOcclusionBoxes(card.occlusion?.boxes ?? []);
+    setOcclusionAnnotations(card.occlusion?.annotations ?? []);
     setOcclusionHideMode(card.occlusion?.hideMode ?? "hide-all-guess-one");
     setOcclusionCaption(card.occlusion?.caption ?? "");
     setOcclusionActiveBoxId(card.occlusion?.activeBoxId ?? "");
@@ -241,8 +326,67 @@ export function DeckWorkspace({
     setBackImages(card.backImages ?? []);
     setFrontDrawing(card.frontDrawing ?? null);
     setBackDrawing(card.backDrawing ?? null);
+    setFrontCanvasHasStrokes(isDrawingNonEmpty(card.frontDrawing));
+    setBackCanvasHasStrokes(isDrawingNonEmpty(card.backDrawing));
     setCardStyleOverride(card.cardStyle);
+    setActiveCanvasSide("front");
+    setPreviewCardFlip(false);
+    setPreviewFlipped(false);
     setShowComposer(true);
+  };
+
+  const handleSelectComposerMode = async (
+    nextMode: "basic" | "canvas" | "cloze" | "image-occlusion",
+  ) => {
+    await Promise.all([
+      frontCanvasFlushRef.current?.(),
+      backCanvasFlushRef.current?.(),
+    ]);
+    setPreviewCardFlip(false);
+    setComposerMode(nextMode);
+    if (nextMode === "canvas") {
+      setComposerKind("basic");
+      setFrontSurface("canvas");
+      setBackSurface("canvas");
+      setActiveCanvasSide("front");
+    } else if (nextMode === "basic") {
+      setComposerKind("basic");
+      if (frontSurface === "canvas" && backSurface === "canvas") {
+        setFrontSurface("rich");
+        setBackSurface("rich");
+      }
+    } else {
+      setComposerKind(nextMode);
+    }
+  };
+
+  const switchCanvasTabSide = async (nextSide: "front" | "back") => {
+    if (nextSide === activeCanvasSide) return;
+    if (activeCanvasSide === "front") {
+      await frontCanvasFlushRef.current?.();
+    } else {
+      await backCanvasFlushRef.current?.();
+    }
+    setActiveCanvasSide(nextSide);
+  };
+
+  const handleSwapSides = async () => {
+    await Promise.all([
+      frontCanvasFlushRef.current?.(),
+      backCanvasFlushRef.current?.(),
+    ]);
+    setFrontDraft(backDraft);
+    setBackDraft(frontDraft);
+    setFrontSurface(backSurface);
+    setBackSurface(frontSurface);
+    setFrontTextPlacement(backTextPlacement);
+    setBackTextPlacement(frontTextPlacement);
+    setFrontImages(backImages);
+    setBackImages(frontImages);
+    setFrontDrawing(backDrawing);
+    setBackDrawing(frontDrawing);
+    setFrontCanvasHasStrokes(backCanvasHasStrokes);
+    setBackCanvasHasStrokes(frontCanvasHasStrokes);
   };
 
   const clozeIndices = useMemo(
@@ -250,21 +394,66 @@ export function DeckWorkspace({
     [clozeDraft],
   );
 
+  const effectiveComposerTypography = resolveDeckTypography(
+    deckStyle,
+    cardStyleOverride,
+  );
+  const nextClozeNumber = nextAvailableClozeIndex(clozeDraft);
+  const clozePreviewSides =
+    clozeIndices.length > 0
+      ? renderClozeSides({
+          clozeText: clozeDraft,
+          targetIndex: clozeIndices[0],
+          extraNote: clozeExtraNote,
+        })
+      : null;
+
+  const applyClozeWrap = (useNext: boolean) => {
+    const el = clozeTextareaRef.current;
+    const idx = useNext
+      ? nextClozeNumber
+      : Math.max(1, clozeIndices[clozeIndices.length - 1] ?? 1);
+    const start = el?.selectionStart ?? clozeDraft.length;
+    const end = el?.selectionEnd ?? clozeDraft.length;
+    const wrapped = wrapSelectionAsCloze({
+      raw: clozeDraft,
+      start,
+      end,
+      index: idx,
+    });
+    setClozeDraft(wrapped.text);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(wrapped.selectionStart, wrapped.selectionEnd);
+    });
+  };
+
+  const frontHasValidContent =
+    hasFlashcardSideContent({
+      text: frontDraft,
+      images: frontImages,
+      drawing: frontDrawing,
+    }) ||
+    (frontSurface === "canvas" && frontCanvasHasStrokes);
+
+  const backHasValidContent =
+    hasFlashcardSideContent({
+      text: backDraft,
+      images: backImages,
+      drawing: backDrawing,
+    }) ||
+    (backSurface === "canvas" && backCanvasHasStrokes);
+
   const canSaveCard =
     composerKind === "basic"
-      ? hasFlashcardSideContent({
-          text: frontDraft,
-          images: frontImages,
-          drawing: frontDrawing,
-        }) &&
-        hasFlashcardSideContent({
-          text: backDraft,
-          images: backImages,
-          drawing: backDrawing,
-        })
+      ? frontHasValidContent && backHasValidContent
       : composerKind === "cloze"
         ? clozeIndices.length > 0
         : Boolean(occlusionImageUrl && occlusionBoxes.length > 0);
+
+  const refreshNow = useCallback(() => {
+    setNowMs(Date.now());
+  }, []);
 
   const submitCardForm = async () => {
     if (!canSaveCard) return;
@@ -314,15 +503,15 @@ export function DeckWorkspace({
           deckId: deckItem.id,
           cards: generated,
         });
-        setClozeDraft("");
-        setClozeExtraNote("");
-        setCardStyleOverride(undefined);
+        resetComposerDrafts();
       }
-      setNowMs(Date.now());
+      refreshNow();
       return;
     }
 
     if (composerKind === "image-occlusion") {
+      const cleanAnnotations =
+        occlusionAnnotations.length > 0 ? occlusionAnnotations : undefined;
       if (editingCardId) {
         const fallbackActiveId =
           occlusionBoxes.find((b) => b.id === occlusionActiveBoxId)?.id ??
@@ -339,6 +528,7 @@ export function DeckWorkspace({
             activeBoxId: fallbackActiveId,
             hideMode: occlusionHideMode,
             caption: occlusionCaption.trim() || undefined,
+            annotations: cleanAnnotations,
           },
           cardStyle: stylePayload,
         });
@@ -363,6 +553,7 @@ export function DeckWorkspace({
             activeBoxId: box.id,
             hideMode: occlusionHideMode,
             caption: occlusionCaption.trim() || undefined,
+            annotations: cleanAnnotations,
           },
           cardStyle: stylePayload,
         }));
@@ -370,24 +561,35 @@ export function DeckWorkspace({
           deckId: deckItem.id,
           cards: generated,
         });
-        setOcclusionImageUrl("");
-        setOcclusionImageName(undefined);
-        setOcclusionBoxes([]);
-        setOcclusionCaption("");
-        setCardStyleOverride(undefined);
+        resetComposerDrafts();
       }
-      setNowMs(Date.now());
+      refreshNow();
       return;
     }
+
+    // Flush active inline Excalidraw canvas before saving
+    const [flushedFront, flushedBack] = await Promise.all([
+      frontCanvasFlushRef.current ? frontCanvasFlushRef.current() : Promise.resolve(undefined),
+      backCanvasFlushRef.current ? backCanvasFlushRef.current() : Promise.resolve(undefined),
+    ]);
+
+    const finalFrontDrawing =
+      flushedFront !== undefined ? flushedFront : frontDrawing;
+    const finalBackDrawing =
+      flushedBack !== undefined ? flushedBack : backDrawing;
 
     const payload = {
       kind: "basic" as const,
       front: frontDraft,
       back: backDraft,
+      frontSurface,
+      backSurface,
+      frontTextPlacement,
+      backTextPlacement,
       frontImages,
       backImages,
-      frontDrawing,
-      backDrawing,
+      frontDrawing: finalFrontDrawing,
+      backDrawing: finalBackDrawing,
       cardStyle: stylePayload,
     };
 
@@ -400,15 +602,9 @@ export function DeckWorkspace({
         deckId: deckItem.id,
         ...payload,
       });
-      setFrontDraft("");
-      setBackDraft("");
-      setFrontImages([]);
-      setBackImages([]);
-      setFrontDrawing(null);
-      setBackDrawing(null);
-      setCardStyleOverride(undefined);
+      resetComposerDrafts();
     }
-    setNowMs(Date.now());
+    refreshNow();
   };
 
   const saveCardForm = async (e: React.FormEvent) => {
@@ -566,15 +762,18 @@ export function DeckWorkspace({
               backgroundColor: "var(--komra-bg-elevated)",
               borderColor: "var(--komra-border-strong)",
             }}
-            className="mt-6 rounded-xl border p-4 shadow-sm"
+            className={`mt-6 rounded-2xl border p-4 sm:p-5 shadow-sm ${
+              isNotebook ? "komra-card" : ""
+            }`}
           >
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2.5">
+            {/* Creator Studio Top Bar */}
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b pb-3" style={{ borderColor: "var(--komra-border)" }}>
+              <div className="flex flex-wrap items-center gap-3">
                 <h3
-                  className="text-[14px] font-semibold"
+                  className="text-[15px] font-bold tracking-tight"
                   style={{ color: "var(--komra-text-primary)" }}
                 >
-                  {editingCardId ? "Edit Flashcard" : "Create New Flashcard"}
+                  {editingCardId ? "Edit Flashcard" : "Create Flashcard"}
                 </h3>
 
                 {!editingCardId && (
@@ -583,21 +782,22 @@ export function DeckWorkspace({
                       backgroundColor: "var(--komra-bg-secondary)",
                       borderColor: "var(--komra-border)",
                     }}
-                    className="inline-flex rounded-lg border p-0.5 text-[11.5px]"
+                    className="inline-flex flex-wrap rounded-xl border p-0.5 text-[12px]"
                   >
                     {(
                       [
-                        ["basic", "Basic"],
-                        ["cloze", "Cloze"],
-                        ["image-occlusion", "Image Occlusion"],
-                      ] as [FlashcardKind, string][]
-                    ).map(([kindId, label]) => {
-                      const active = composerKind === kindId;
+                        { id: "basic", label: "Card", Icon: Type },
+                        { id: "canvas", label: "Whole Canvas", Icon: PenTool },
+                        { id: "cloze", label: "Cloze", Icon: Sparkles },
+                        { id: "image-occlusion", label: "Occlusion", Icon: ImageIcon },
+                      ] as const
+                    ).map(({ id, label, Icon }) => {
+                      const active = composerMode === id;
                       return (
                         <button
-                          key={kindId}
+                          key={id}
                           type="button"
-                          onClick={() => setComposerKind(kindId)}
+                          onClick={() => void handleSelectComposerMode(id)}
                           style={{
                             backgroundColor: active
                               ? "var(--komra-bg-elevated)"
@@ -606,10 +806,11 @@ export function DeckWorkspace({
                               ? "var(--komra-text-primary)"
                               : "var(--komra-text-secondary)",
                           }}
-                          className={`rounded-md px-2.5 py-0.5 font-medium transition-colors ${
-                            active ? "shadow-xs" : ""
+                          className={`flex items-center gap-1.5 rounded-lg px-3 py-1 font-medium transition-colors ${
+                            active ? "shadow-xs" : "hover:text-[var(--komra-text-primary)]"
                           }`}
                         >
+                          <Icon size={12.5} className={active ? "text-[var(--komra-accent)]" : ""} />
                           {label}
                         </button>
                       );
@@ -619,11 +820,44 @@ export function DeckWorkspace({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {composerKind === "basic" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => void handleSwapSides()}
+                      title="Swap Front and Back sides"
+                      className="flex items-center gap-1 rounded-lg border border-[var(--komra-border)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+                    >
+                      <ArrowLeftRight size={12} />
+                      Swap
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!previewCardFlip) {
+                          await Promise.all([
+                            frontCanvasFlushRef.current?.(),
+                            backCanvasFlushRef.current?.(),
+                          ]);
+                          setPreviewFlipped(false);
+                        }
+                        setPreviewCardFlip((v) => !v);
+                      }}
+                      className={`flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                        previewCardFlip
+                          ? "border-[var(--komra-accent)] bg-[var(--komra-accent-soft)] text-[var(--komra-accent)]"
+                          : "border-[var(--komra-border)] text-[var(--komra-text-secondary)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
+                      }`}
+                    >
+                      <Eye size={12} />
+                      {previewCardFlip ? "Back to Editor" : "Preview Card"}
+                    </button>
+                  </>
+                )}
+
                 {/* Per-card optional font/size override */}
-                <div className="flex items-center gap-1 rounded-lg border border-[var(--komra-border)] px-2 py-1 text-[11px]">
-                  <span style={{ color: "var(--komra-text-muted)" }}>
-                    Card style:
-                  </span>
+                <div className="flex items-center gap-1 rounded-lg border border-[var(--komra-border)] px-2 py-1 text-[11.5px]">
                   <select
                     aria-label="Card font override"
                     value={cardStyleOverride?.fontFamily ?? ""}
@@ -645,7 +879,7 @@ export function DeckWorkspace({
                       </option>
                     ))}
                   </select>
-                  <span>·</span>
+                  <span style={{ color: "var(--komra-text-muted)" }}>·</span>
                   <select
                     aria-label="Card size override"
                     value={cardStyleOverride?.fontSize ?? ""}
@@ -675,212 +909,374 @@ export function DeckWorkspace({
                     setShowComposer(false);
                     setEditingCardId(null);
                   }}
-                  className="text-[12px] text-[var(--komra-text-muted)] hover:text-[var(--komra-text-primary)]"
+                  className="rounded-lg px-2 py-1 text-[12px] font-medium text-[var(--komra-text-muted)] hover:bg-black/5 hover:text-[var(--komra-text-primary)] dark:hover:bg-white/[0.06]"
                 >
                   Close
                 </button>
               </div>
             </div>
 
-            {(() => {
-              const effectiveTypography = resolveDeckTypography(
-                deckStyle,
-                cardStyleOverride,
-              );
-
-              if (composerKind === "cloze") {
-                const nextNum = nextAvailableClozeIndex(clozeDraft);
-                const applyClozeWrap = (useNext: boolean) => {
-                  const el = clozeTextareaRef.current;
-                  const idx = useNext
-                    ? nextNum
-                    : Math.max(1, clozeIndices[clozeIndices.length - 1] ?? 1);
-                  const start = el?.selectionStart ?? clozeDraft.length;
-                  const end = el?.selectionEnd ?? clozeDraft.length;
-                  const wrapped = wrapSelectionAsCloze({
-                    raw: clozeDraft,
-                    start,
-                    end,
-                    index: idx,
-                  });
-                  setClozeDraft(wrapped.text);
-                  requestAnimationFrame(() => {
-                    el?.focus();
-                    el?.setSelectionRange(
-                      wrapped.selectionStart,
-                      wrapped.selectionEnd,
-                    );
-                  });
-                };
-
-                const previewSides =
-                  clozeIndices.length > 0
-                    ? renderClozeSides({
-                        clozeText: clozeDraft,
-                        targetIndex: clozeIndices[0],
-                        extraNote: clozeExtraNote,
-                      })
-                    : null;
-
-                return (
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span
-                        className="text-[12px]"
-                        style={{ color: "var(--komra-text-secondary)" }}
+            {composerKind === "cloze" ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="text-[12px]"
+                    style={{ color: "var(--komra-text-secondary)" }}
+                  >
+                    Select any word/phrase and wrap it as a cloze deletion.
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => applyClozeWrap(true)}
+                      className="rounded-md bg-[var(--komra-accent-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--komra-accent)] hover:opacity-90"
+                    >
+                      {`+ Cloze {{c${nextClozeNumber}::...}}`}
+                    </button>
+                    {clozeIndices.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => applyClozeWrap(false)}
+                        className="rounded-md border border-[var(--komra-border)] px-2 py-1 text-[11.5px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
                       >
-                        Select any word/phrase and wrap it as a cloze deletion.
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => applyClozeWrap(true)}
-                          className="rounded-md bg-[var(--komra-accent-soft)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--komra-accent)] hover:opacity-90"
-                        >
-                          {`+ Cloze {{c${nextNum}::...}}`}
-                        </button>
-                        {clozeIndices.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => applyClozeWrap(false)}
-                            className="rounded-md border border-[var(--komra-border)] px-2 py-1 text-[11.5px] font-medium text-[var(--komra-text-secondary)] hover:bg-black/5 dark:hover:bg-white/[0.06]"
-                          >
-                            {`Same c${clozeIndices[clozeIndices.length - 1]}`}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <textarea
-                      ref={clozeTextareaRef}
-                      value={clozeDraft}
-                      onChange={(e) => setClozeDraft(e.target.value)}
-                      rows={3}
-                      placeholder="Example: In photosynthesis, {{c1::chlorophyll}} absorbs light to split {{c2::water::H2O}}."
-                      style={{
-                        backgroundColor: "var(--komra-bg-primary)",
-                        borderColor: "var(--komra-border)",
-                      }}
-                      className="w-full rounded-xl border px-3 py-2.5 text-[13.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
-                    />
-
-                    <input
-                      value={clozeExtraNote}
-                      onChange={(e) => setClozeExtraNote(e.target.value)}
-                      placeholder="Optional extra note or hint shown on the answer side..."
-                      style={{
-                        backgroundColor: "var(--komra-bg-primary)",
-                        borderColor: "var(--komra-border)",
-                      }}
-                      className="w-full rounded-lg border px-3 py-1.5 text-[12.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
-                    />
-
-                    {previewSides && (
-                      <div
-                        style={{
-                          backgroundColor: "var(--komra-bg-secondary)",
-                          borderColor: "var(--komra-border)",
-                        }}
-                        className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2"
-                      >
-                        <div>
-                          <div
-                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
-                            style={{ color: "var(--komra-text-muted)" }}
-                          >
-                            Prompt Preview ({clozeIndices.length}{" "}
-                            {clozeIndices.length === 1 ? "card" : "cards"})
-                          </div>
-                          <FlashcardMarkdown
-                            content={previewSides.front}
-                            typography={{
-                              ...effectiveTypography,
-                              textAlign: "left",
-                            }}
-                            context="overview"
-                          />
-                        </div>
-                        <div>
-                          <div
-                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
-                            style={{ color: "var(--komra-text-muted)" }}
-                          >
-                            Answer Preview
-                          </div>
-                          <FlashcardMarkdown
-                            content={previewSides.back}
-                            typography={{
-                              ...effectiveTypography,
-                              textAlign: "left",
-                            }}
-                            context="overview"
-                          />
-                        </div>
-                      </div>
+                        {`Same c${clozeIndices[clozeIndices.length - 1]}`}
+                      </button>
                     )}
                   </div>
-                );
-              }
+                </div>
 
-              if (composerKind === "image-occlusion") {
-                return (
-                  <ImageOcclusionEditor
-                    imageDataUrl={occlusionImageUrl}
-                    imageName={occlusionImageName}
-                    boxes={occlusionBoxes}
-                    hideMode={occlusionHideMode}
-                    caption={occlusionCaption}
-                    onImageChange={(dataUrl, name) => {
-                      setOcclusionImageUrl(dataUrl);
-                      setOcclusionImageName(name);
+                <textarea
+                  ref={clozeTextareaRef}
+                  value={clozeDraft}
+                  onChange={(e) => setClozeDraft(e.target.value)}
+                  rows={3}
+                  placeholder="Example: In photosynthesis, {{c1::chlorophyll}} absorbs light to split {{c2::water::H2O}}."
+                  style={{
+                    backgroundColor: "var(--komra-bg-primary)",
+                    borderColor: "var(--komra-border)",
+                  }}
+                  className="w-full rounded-xl border px-3 py-2.5 text-[13.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
+                />
+
+                <input
+                  value={clozeExtraNote}
+                  onChange={(e) => setClozeExtraNote(e.target.value)}
+                  placeholder="Optional extra note or hint shown on the answer side..."
+                  style={{
+                    backgroundColor: "var(--komra-bg-primary)",
+                    borderColor: "var(--komra-border)",
+                  }}
+                  className="w-full rounded-lg border px-3 py-1.5 text-[12.5px] text-[var(--komra-text-primary)] placeholder:text-[var(--komra-text-muted)] outline-none focus:border-[var(--komra-accent)]"
+                />
+
+                {clozePreviewSides && (
+                  <div
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
                     }}
-                    onBoxesChange={setOcclusionBoxes}
-                    onHideModeChange={setOcclusionHideMode}
-                    onCaptionChange={setOcclusionCaption}
-                  />
-                );
-              }
+                    className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2"
+                  >
+                    <div>
+                      <div
+                        className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                        style={{ color: "var(--komra-text-muted)" }}
+                      >
+                        Prompt Preview ({clozeIndices.length}{" "}
+                        {clozeIndices.length === 1 ? "card" : "cards"})
+                      </div>
+                      <FlashcardMarkdown
+                        content={clozePreviewSides.front}
+                        typography={{
+                          ...effectiveComposerTypography,
+                          textAlign: "left",
+                        }}
+                        context="overview"
+                      />
+                    </div>
+                    <div>
+                      <div
+                        className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                        style={{ color: "var(--komra-text-muted)" }}
+                      >
+                        Answer Preview
+                      </div>
+                      <FlashcardMarkdown
+                        content={clozePreviewSides.back}
+                        typography={{
+                          ...effectiveComposerTypography,
+                          textAlign: "left",
+                        }}
+                        context="overview"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : composerKind === "image-occlusion" ? (
+              <ImageOcclusionEditor
+                imageDataUrl={occlusionImageUrl}
+                imageName={occlusionImageName}
+                boxes={occlusionBoxes}
+                annotations={occlusionAnnotations}
+                hideMode={occlusionHideMode}
+                caption={occlusionCaption}
+                onImageChange={(dataUrl, name) => {
+                  setOcclusionImageUrl(dataUrl);
+                  setOcclusionImageName(name);
+                }}
+                onBoxesChange={setOcclusionBoxes}
+                onAnnotationsChange={setOcclusionAnnotations}
+                onHideModeChange={setOcclusionHideMode}
+                onCaptionChange={setOcclusionCaption}
+              />
+            ) : previewCardFlip ? (
+              <div
+                onClick={() => setPreviewFlipped((f) => !f)}
+                style={{
+                  backgroundColor: "var(--komra-bg-primary)",
+                  borderColor: "var(--komra-border-strong)",
+                }}
+                className={`cursor-pointer rounded-2xl border p-6 transition-all sm:p-8 ${
+                  isNotebook ? "komra-paper-ruled komra-card" : ""
+                }`}
+              >
+                <div className="mb-4 flex items-center justify-between text-[11px]">
+                  <span
+                    className="rounded px-2 py-0.5 font-semibold"
+                    style={{
+                      backgroundColor: previewFlipped
+                        ? "var(--komra-mint)"
+                        : "var(--komra-lilac)",
+                      color: "var(--komra-text-secondary)",
+                    }}
+                  >
+                    {previewFlipped ? "Back Preview" : "Front Preview"}
+                  </span>
+                  <span className="flex items-center gap-1 font-medium text-[var(--komra-accent)]">
+                    <RotateCw size={12} />
+                    Click anywhere on card to flip
+                  </span>
+                </div>
 
-              return (
-                <div className="grid gap-3 md:grid-cols-2">
+                <div className="mx-auto max-w-[600px]">
+                  <FlashcardCardSideView
+                    text={previewFlipped ? backDraft : frontDraft}
+                    surface={previewFlipped ? backSurface : frontSurface}
+                    textPlacement={
+                      previewFlipped ? backTextPlacement : frontTextPlacement
+                    }
+                    images={previewFlipped ? backImages : frontImages}
+                    drawing={previewFlipped ? backDrawing : frontDrawing}
+                    typography={effectiveComposerTypography}
+                    context="study"
+                  />
+                  {!(previewFlipped ? backHasValidContent : frontHasValidContent) && (
+                    <p
+                      className="py-12 text-center text-[13px] italic"
+                      style={{ color: "var(--komra-text-muted)" }}
+                    >
+                      Nothing added to the {previewFlipped ? "back" : "front"} side yet.
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : frontSurface === "canvas" && backSurface === "canvas" ? (
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    style={{
+                      backgroundColor: "var(--komra-bg-secondary)",
+                      borderColor: "var(--komra-border)",
+                    }}
+                    className="inline-flex rounded-xl border p-0.5 text-[12px]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void switchCanvasTabSide("front")}
+                      style={{
+                        backgroundColor:
+                          activeCanvasSide === "front"
+                            ? "var(--komra-bg-elevated)"
+                            : "transparent",
+                        color:
+                          activeCanvasSide === "front"
+                            ? "var(--komra-text-primary)"
+                            : "var(--komra-text-secondary)",
+                      }}
+                      className={`flex items-center gap-2 rounded-lg px-3.5 py-1 font-semibold transition-colors ${
+                        activeCanvasSide === "front" ? "shadow-xs" : ""
+                      }`}
+                    >
+                      <span>Front Canvas</span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          frontHasValidContent
+                            ? "bg-emerald-500"
+                            : "bg-black/20 dark:bg-white/25"
+                        }`}
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void switchCanvasTabSide("back")}
+                      style={{
+                        backgroundColor:
+                          activeCanvasSide === "back"
+                            ? "var(--komra-bg-elevated)"
+                            : "transparent",
+                        color:
+                          activeCanvasSide === "back"
+                            ? "var(--komra-text-primary)"
+                            : "var(--komra-text-secondary)",
+                      }}
+                      className={`flex items-center gap-2 rounded-lg px-3.5 py-1 font-semibold transition-colors ${
+                        activeCanvasSide === "back" ? "shadow-xs" : ""
+                      }`}
+                    >
+                      <span>Back Canvas</span>
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          backHasValidContent
+                            ? "bg-emerald-500"
+                            : "bg-black/20 dark:bg-white/25"
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  <span
+                    className="text-[11.5px]"
+                    style={{ color: "var(--komra-text-muted)" }}
+                  >
+                    Whole card is a whiteboard — draw, write, or paste photos on both sides with no text needed.
+                  </span>
+                </div>
+
+                {activeCanvasSide === "front" ? (
                   <FlashcardSideEditor
+                    key="whole-canvas-front"
                     sideLabel="Front"
                     subtitle="Prompt"
                     text={frontDraft}
+                    surface={frontSurface}
+                    textPlacement={frontTextPlacement}
                     images={frontImages}
                     drawing={frontDrawing}
-                    typography={effectiveTypography}
-                    placeholder="Enter question, Markdown, $math$, or paste/draw..."
-                    autoFocus
+                    typography={effectiveComposerTypography}
+                    placeholder="Optional text..."
+                    canvasHeightClass="h-[400px]"
                     onTextChange={setFrontDraft}
+                    onSurfaceChange={setFrontSurface}
+                    onTextPlacementChange={setFrontTextPlacement}
                     onImagesChange={setFrontImages}
-                    onDrawingChange={setFrontDrawing}
+                    onDrawingChange={(d) => {
+                      setFrontDrawing(d);
+                      setFrontCanvasHasStrokes(isDrawingNonEmpty(d));
+                    }}
+                    onCanvasActivityChange={setFrontCanvasHasStrokes}
+                    onRegisterCanvasFlush={(fn) => {
+                      frontCanvasFlushRef.current = fn;
+                    }}
                     onQuickSubmit={() => void submitCardForm()}
                   />
-
+                ) : (
                   <FlashcardSideEditor
+                    key="whole-canvas-back"
                     sideLabel="Back"
                     subtitle="Answer"
                     text={backDraft}
+                    surface={backSurface}
+                    textPlacement={backTextPlacement}
                     images={backImages}
                     drawing={backDrawing}
-                    typography={effectiveTypography}
-                    placeholder="Enter answer, Markdown, code, picture, or sketch..."
+                    typography={effectiveComposerTypography}
+                    placeholder="Optional text..."
+                    canvasHeightClass="h-[400px]"
                     onTextChange={setBackDraft}
+                    onSurfaceChange={setBackSurface}
+                    onTextPlacementChange={setBackTextPlacement}
                     onImagesChange={setBackImages}
-                    onDrawingChange={setBackDrawing}
+                    onDrawingChange={(d) => {
+                      setBackDrawing(d);
+                      setBackCanvasHasStrokes(isDrawingNonEmpty(d));
+                    }}
+                    onCanvasActivityChange={setBackCanvasHasStrokes}
+                    onRegisterCanvasFlush={(fn) => {
+                      backCanvasFlushRef.current = fn;
+                    }}
                     onQuickSubmit={() => void submitCardForm()}
                   />
-                </div>
-              );
-            })()}
+                )}
+              </div>
+            ) : (
+              <div
+                className={`grid gap-4 ${
+                  frontSurface === "canvas" || backSurface === "canvas"
+                    ? "grid-cols-1"
+                    : "lg:grid-cols-2"
+                }`}
+              >
+                <FlashcardSideEditor
+                  sideLabel="Front"
+                  subtitle="Prompt"
+                  text={frontDraft}
+                  surface={frontSurface}
+                  textPlacement={frontTextPlacement}
+                  images={frontImages}
+                  drawing={frontDrawing}
+                  typography={effectiveComposerTypography}
+                  placeholder="Question, Markdown, $math$ — or drop images / draw..."
+                  autoFocus
+                  onTextChange={setFrontDraft}
+                  onSurfaceChange={setFrontSurface}
+                  onTextPlacementChange={setFrontTextPlacement}
+                  onImagesChange={setFrontImages}
+                  onDrawingChange={(d) => {
+                    setFrontDrawing(d);
+                    setFrontCanvasHasStrokes(isDrawingNonEmpty(d));
+                  }}
+                  onCanvasActivityChange={setFrontCanvasHasStrokes}
+                  onRegisterCanvasFlush={(fn) => {
+                    frontCanvasFlushRef.current = fn;
+                  }}
+                  onQuickSubmit={() => void submitCardForm()}
+                />
 
-            <div className="mt-3 flex items-center justify-between">
+                <FlashcardSideEditor
+                  sideLabel="Back"
+                  subtitle="Answer"
+                  text={backDraft}
+                  surface={backSurface}
+                  textPlacement={backTextPlacement}
+                  images={backImages}
+                  drawing={backDrawing}
+                  typography={effectiveComposerTypography}
+                  placeholder="Answer, code, diagram, or freehand canvas..."
+                  onTextChange={setBackDraft}
+                  onSurfaceChange={setBackSurface}
+                  onTextPlacementChange={setBackTextPlacement}
+                  onImagesChange={setBackImages}
+                  onDrawingChange={(d) => {
+                    setBackDrawing(d);
+                    setBackCanvasHasStrokes(isDrawingNonEmpty(d));
+                  }}
+                  onCanvasActivityChange={setBackCanvasHasStrokes}
+                  onRegisterCanvasFlush={(fn) => {
+                    backCanvasFlushRef.current = fn;
+                  }}
+                  onQuickSubmit={() => void submitCardForm()}
+                />
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: "var(--komra-border)" }}>
               <span
                 className="text-[11px]"
                 style={{ color: "var(--komra-text-muted)" }}
               >
-                Supports Markdown, $LaTeX$, pasted images, and Front/Back sketches · Ctrl/⌘ + Enter saves
+                Images preview live · drag sketches or photos anywhere on card · Ctrl/⌘ + Enter saves
               </span>
               <div className="flex items-center gap-2">
                 <button
@@ -1004,36 +1400,37 @@ export function DeckWorkspace({
                     className="group rounded-xl border p-4 transition-colors hover:border-[var(--komra-border-strong)]"
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+                      <div className="grid min-w-0 flex-1 gap-4 sm:grid-cols-2">
                         <div>
                           <div
-                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                            className="mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider uppercase"
                             style={{ color: "var(--komra-text-muted)" }}
                           >
-                            Front
+                            <span>Front</span>
+                            {card.frontSurface === "canvas" && (
+                              <span className="rounded bg-violet-500/15 px-1.5 py-0.2 text-[9.5px] font-semibold text-violet-600 normal-case dark:text-violet-400">
+                                Canvas
+                              </span>
+                            )}
                           </div>
                           <div style={{ color: "var(--komra-text-primary)" }}>
-                            <FlashcardMarkdown
-                              content={card.front}
+                            <FlashcardCardSideView
+                              text={card.front}
+                              surface={card.frontSurface}
+                              textPlacement={card.frontTextPlacement}
+                              images={card.frontImages}
+                              drawing={card.frontDrawing}
+                              occlusion={
+                                card.kind === "image-occlusion"
+                                  ? card.occlusion
+                                  : undefined
+                              }
+                              occlusionSide="front"
                               typography={{
                                 ...cardTypography,
                                 textAlign: "left",
                               }}
                               context="overview"
-                            />
-                            {card.kind === "image-occlusion" &&
-                              card.occlusion && (
-                                <div className="mt-1.5">
-                                  <ImageOcclusionView
-                                    occlusion={card.occlusion}
-                                    side="front"
-                                    compact
-                                  />
-                                </div>
-                              )}
-                            <FlashcardMediaView
-                              images={card.frontImages}
-                              drawing={card.frontDrawing}
                               compact
                             />
                           </div>
@@ -1041,33 +1438,34 @@ export function DeckWorkspace({
 
                         <div>
                           <div
-                            className="mb-1 text-[10.5px] font-semibold tracking-wider uppercase"
+                            className="mb-1.5 flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider uppercase"
                             style={{ color: "var(--komra-text-muted)" }}
                           >
-                            Back
+                            <span>Back</span>
+                            {card.backSurface === "canvas" && (
+                              <span className="rounded bg-violet-500/15 px-1.5 py-0.2 text-[9.5px] font-semibold text-violet-600 normal-case dark:text-violet-400">
+                                Canvas
+                              </span>
+                            )}
                           </div>
                           <div style={{ color: "var(--komra-text-secondary)" }}>
-                            <FlashcardMarkdown
-                              content={card.back}
+                            <FlashcardCardSideView
+                              text={card.back}
+                              surface={card.backSurface}
+                              textPlacement={card.backTextPlacement}
+                              images={card.backImages}
+                              drawing={card.backDrawing}
+                              occlusion={
+                                card.kind === "image-occlusion"
+                                  ? card.occlusion
+                                  : undefined
+                              }
+                              occlusionSide="back"
                               typography={{
                                 ...cardTypography,
                                 textAlign: "left",
                               }}
                               context="overview"
-                            />
-                            {card.kind === "image-occlusion" &&
-                              card.occlusion && (
-                                <div className="mt-1.5">
-                                  <ImageOcclusionView
-                                    occlusion={card.occlusion}
-                                    side="back"
-                                    compact
-                                  />
-                                </div>
-                              )}
-                            <FlashcardMediaView
-                              images={card.backImages}
-                              drawing={card.backDrawing}
                               compact
                             />
                           </div>

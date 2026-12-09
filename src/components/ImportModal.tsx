@@ -60,10 +60,10 @@ interface ImportOption {
 const IMPORT_OPTIONS: ImportOption[] = [
   {
     kind: "anki",
-    label: "Anki Flashcards (.apkg, .txt, .csv)",
-    accept: ".apkg,.txt,.tsv,.csv",
+    label: "Anki Flashcards (.apkg, .colpkg, .txt, .csv)",
+    accept: ".apkg,.colpkg,.txt,.tsv,.csv",
     multiple: true,
-    hint: "Imports native Anki .apkg decks (including modern Anki 2.1+ & multi-cloze) or plain-text/CSV Front-Back decks directly into FSRS Flashcard Decks.",
+    hint: "Imports native Anki .apkg/.colpkg decks (with attached images/photos, modern Anki 2.1b/23+, cloze, image occlusion & subdecks) or plain-text/CSV decks.",
     icon: <Layers size={16} className="text-emerald-500" />,
   },
   {

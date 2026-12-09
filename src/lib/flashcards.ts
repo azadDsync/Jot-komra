@@ -5,6 +5,7 @@ import type {
   DeckTypographyStyle,
   FlashcardDrawingData,
   FlashcardImageAttachment,
+  FlashcardMediaPlacement,
 } from "./types";
 
 export const DEFAULT_DECK_STYLE: DeckTypographyStyle = {
@@ -99,6 +100,22 @@ export function getTypographyCss(
   };
 }
 
+export function isDrawingNonEmpty(
+  drawing?: FlashcardDrawingData | null,
+): boolean {
+  if (!drawing) return false;
+  if (
+    Array.isArray(drawing.elements) &&
+    drawing.elements.some((el) => {
+      if (!el || typeof el !== "object") return true;
+      return (el as { isDeleted?: boolean }).isDeleted !== true;
+    })
+  ) {
+    return true;
+  }
+  return Boolean(drawing.previewDataUrl);
+}
+
 export function hasFlashcardSideContent(side: {
   text?: string;
   images?: FlashcardImageAttachment[];
@@ -106,13 +123,60 @@ export function hasFlashcardSideContent(side: {
 }): boolean {
   if (side.text && side.text.trim().length > 0) return true;
   if (side.images && side.images.length > 0) return true;
-  if (
-    side.drawing &&
-    ((Array.isArray(side.drawing.elements) && side.drawing.elements.length > 0) ||
-      Boolean(side.drawing.previewDataUrl))
-  ) {
-    return true;
-  }
+  if (isDrawingNonEmpty(side.drawing)) return true;
+  return false;
+}
+
+export function clampPlacement(
+  placement: FlashcardMediaPlacement,
+): FlashcardMediaPlacement {
+  const w = Math.min(96, Math.max(12, Number(placement.w.toFixed(2))));
+  const maxX = Math.max(2, 98 - w);
+  const x = Math.min(maxX, Math.max(2, Number(placement.x.toFixed(2))));
+  const y = Math.min(86, Math.max(2, Number(placement.y.toFixed(2))));
+  const next: FlashcardMediaPlacement = {
+    x,
+    y,
+    w,
+    ...(placement.h !== undefined
+      ? { h: Math.min(92, Math.max(10, Number(placement.h.toFixed(2)))) }
+      : {}),
+    ...(placement.zIndex !== undefined ? { zIndex: placement.zIndex } : {}),
+  };
+  return next;
+}
+
+export function defaultMediaPlacement(
+  index: number,
+  hasText: boolean,
+): FlashcardMediaPlacement {
+  const cols = 2;
+  const col = index % cols;
+  const row = Math.floor(index / cols);
+  const w = 42;
+  const x = col === 0 ? 6 : 52;
+  const baseY = hasText ? 36 : 12;
+  const y = Math.min(72, baseY + row * 28);
+  return { x, y, w, zIndex: 10 + index };
+}
+
+export function defaultTextPlacement(hasMedia: boolean): FlashcardMediaPlacement {
+  return {
+    x: 6,
+    y: 6,
+    w: hasMedia ? 88 : 88,
+    zIndex: 5,
+  };
+}
+
+export function hasSpatialLayout(side: {
+  images?: FlashcardImageAttachment[];
+  drawing?: FlashcardDrawingData | null;
+  textPlacement?: FlashcardMediaPlacement | null;
+}): boolean {
+  if (side.textPlacement) return true;
+  if (side.drawing?.placement && isDrawingNonEmpty(side.drawing)) return true;
+  if (side.images?.some((img) => Boolean(img.placement))) return true;
   return false;
 }
 

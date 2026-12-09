@@ -21,8 +21,7 @@ import type {
 } from "@/lib/types";
 import { reviewFlashcard } from "@/lib/workspace-actions";
 import { DeckTypographyPopover } from "./DeckTypographyControls";
-import { FlashcardMarkdown, FlashcardMediaView } from "./FlashcardMarkdown";
-import { ImageOcclusionView } from "./ImageOcclusionView";
+import { FlashcardCardSideView } from "./FlashcardMarkdown";
 import { useTheme } from "../ThemeProvider";
 
 export const RATING_BUTTONS: {
@@ -411,23 +410,20 @@ export function FlashcardStudySession({
                   if (!isFlipped) {
                     return (
                       <div className="w-full max-w-[620px]">
-                        <FlashcardMarkdown
-                          content={currentStudyCard.front}
-                          typography={cardTypography}
-                          context="study"
-                        />
-                        {currentStudyCard.kind === "image-occlusion" &&
-                          currentStudyCard.occlusion && (
-                            <div className="mt-3 flex justify-center">
-                              <ImageOcclusionView
-                                occlusion={currentStudyCard.occlusion}
-                                side="front"
-                              />
-                            </div>
-                          )}
-                        <FlashcardMediaView
+                        <FlashcardCardSideView
+                          text={currentStudyCard.front}
+                          surface={currentStudyCard.frontSurface}
+                          textPlacement={currentStudyCard.frontTextPlacement}
                           images={currentStudyCard.frontImages}
                           drawing={currentStudyCard.frontDrawing}
+                          occlusion={
+                            currentStudyCard.kind === "image-occlusion"
+                              ? currentStudyCard.occlusion
+                              : undefined
+                          }
+                          occlusionSide="front"
+                          typography={cardTypography}
+                          context="study"
                         />
                       </div>
                     );
@@ -435,30 +431,25 @@ export function FlashcardStudySession({
                   return (
                     <div className="w-full max-w-[620px] space-y-5">
                       <div style={{ color: "var(--komra-text-muted)" }}>
-                        <FlashcardMarkdown
-                          content={currentStudyCard.front}
+                        <FlashcardCardSideView
+                          text={currentStudyCard.front}
+                          surface={currentStudyCard.frontSurface}
+                          textPlacement={currentStudyCard.frontTextPlacement}
+                          images={currentStudyCard.frontImages}
+                          drawing={currentStudyCard.frontDrawing}
+                          occlusion={
+                            currentStudyCard.kind === "image-occlusion"
+                              ? currentStudyCard.occlusion
+                              : undefined
+                          }
+                          occlusionSide="front"
                           typography={{
                             ...cardTypography,
                             fontSize: "sm",
                           }}
                           context="study"
+                          compact
                         />
-                        {currentStudyCard.kind === "image-occlusion" &&
-                          currentStudyCard.occlusion ? (
-                          <div className="mt-2 flex justify-center">
-                            <ImageOcclusionView
-                              occlusion={currentStudyCard.occlusion}
-                              side="front"
-                              compact
-                            />
-                          </div>
-                        ) : (
-                          <FlashcardMediaView
-                            images={currentStudyCard.frontImages}
-                            drawing={currentStudyCard.frontDrawing}
-                            compact
-                          />
-                        )}
                       </div>
                       <div
                         className="mx-auto h-px w-16"
@@ -467,23 +458,20 @@ export function FlashcardStudySession({
                         }}
                       />
                       <div style={{ color: "var(--komra-text-primary)" }}>
-                        <FlashcardMarkdown
-                          content={currentStudyCard.back}
-                          typography={cardTypography}
-                          context="study"
-                        />
-                        {currentStudyCard.kind === "image-occlusion" &&
-                          currentStudyCard.occlusion && (
-                            <div className="mt-3 flex justify-center">
-                              <ImageOcclusionView
-                                occlusion={currentStudyCard.occlusion}
-                                side="back"
-                              />
-                            </div>
-                          )}
-                        <FlashcardMediaView
+                        <FlashcardCardSideView
+                          text={currentStudyCard.back}
+                          surface={currentStudyCard.backSurface}
+                          textPlacement={currentStudyCard.backTextPlacement}
                           images={currentStudyCard.backImages}
                           drawing={currentStudyCard.backDrawing}
+                          occlusion={
+                            currentStudyCard.kind === "image-occlusion"
+                              ? currentStudyCard.occlusion
+                              : undefined
+                          }
+                          occlusionSide="back"
+                          typography={cardTypography}
+                          context="study"
                         />
                       </div>
                     </div>

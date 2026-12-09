@@ -445,12 +445,21 @@ function BulkCreateCardsModalInner({
                           />
 
                           {(imgs.length > 0 || drawing) && (
-                            <div className="mt-1.5 flex flex-wrap gap-1.5 border-t border-[var(--komra-border)] pt-1.5">
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2 border-t border-[var(--komra-border)] pt-2">
                               {drawing && (
-                                <span className="inline-flex items-center gap-1 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-violet-500">
-                                  Sketch attached
+                                <div className="relative overflow-hidden rounded-lg border border-violet-500/30 bg-white p-1">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={drawing.previewDataUrl}
+                                    alt="Sketch preview"
+                                    onClick={() =>
+                                      setDrawingTarget({ rowId: row.id, side })
+                                    }
+                                    className="h-14 w-20 cursor-pointer object-contain"
+                                  />
                                   <button
                                     type="button"
+                                    title="Remove sketch"
                                     onClick={() =>
                                       updateRow(row.id, (curr) =>
                                         side === "front"
@@ -458,19 +467,26 @@ function BulkCreateCardsModalInner({
                                           : { ...curr, backDrawing: null },
                                       )
                                     }
+                                    className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white hover:bg-rose-500"
                                   >
-                                    <X size={10} />
+                                    <X size={9} />
                                   </button>
-                                </span>
+                                </div>
                               )}
                               {imgs.map((img) => (
-                                <span
+                                <div
                                   key={img.id}
-                                  className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10.5px] font-medium text-sky-600 dark:text-sky-400"
+                                  className="relative overflow-hidden rounded-lg border border-[var(--komra-border)] bg-[var(--komra-bg-secondary)] p-0.5"
                                 >
-                                  {img.name ?? "Image"}
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={img.dataUrl}
+                                    alt={img.name ?? "Image"}
+                                    className="h-14 w-20 rounded object-cover"
+                                  />
                                   <button
                                     type="button"
+                                    title="Remove image"
                                     onClick={() =>
                                       updateRow(row.id, (curr) =>
                                         side === "front"
@@ -490,10 +506,11 @@ function BulkCreateCardsModalInner({
                                             },
                                       )
                                     }
+                                    className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white hover:bg-rose-500"
                                   >
-                                    <X size={10} />
+                                    <X size={9} />
                                   </button>
-                                </span>
+                                </div>
                               ))}
                             </div>
                           )}

@@ -8,6 +8,8 @@ import type {
   FlashcardDrawingData,
   FlashcardImageAttachment,
   FlashcardKind,
+  FlashcardMediaPlacement,
+  FlashcardSideSurface,
   ImageOcclusionData,
   ItemCover,
   KomraBackupPayload,
@@ -1598,6 +1600,10 @@ export interface FlashcardContentInput {
   kind?: FlashcardKind;
   front: string;
   back: string;
+  frontSurface?: FlashcardSideSurface;
+  backSurface?: FlashcardSideSurface;
+  frontTextPlacement?: FlashcardMediaPlacement | null;
+  backTextPlacement?: FlashcardMediaPlacement | null;
   clozeText?: string;
   clozeTarget?: number;
   occlusion?: ImageOcclusionData;
@@ -1622,6 +1628,18 @@ function buildFlashcardRecord(
     ...(input.kind && input.kind !== "basic" ? { kind: input.kind } : {}),
     front: input.front.trim(),
     back: input.back.trim(),
+    ...(input.frontSurface && input.frontSurface !== "rich"
+      ? { frontSurface: input.frontSurface }
+      : {}),
+    ...(input.backSurface && input.backSurface !== "rich"
+      ? { backSurface: input.backSurface }
+      : {}),
+    ...(input.frontTextPlacement
+      ? { frontTextPlacement: input.frontTextPlacement }
+      : {}),
+    ...(input.backTextPlacement
+      ? { backTextPlacement: input.backTextPlacement }
+      : {}),
     ...(input.clozeText !== undefined ? { clozeText: input.clozeText } : {}),
     ...(input.clozeTarget !== undefined
       ? { clozeTarget: input.clozeTarget }
@@ -1696,6 +1714,10 @@ export async function updateFlashcardContent(
     ...(normalized.kind !== undefined ? { kind: normalized.kind } : {}),
     front: normalized.front.trim(),
     back: normalized.back.trim(),
+    frontSurface: normalized.frontSurface ?? "rich",
+    backSurface: normalized.backSurface ?? "rich",
+    frontTextPlacement: normalized.frontTextPlacement ?? null,
+    backTextPlacement: normalized.backTextPlacement ?? null,
     ...(normalized.clozeText !== undefined
       ? { clozeText: normalized.clozeText }
       : {}),

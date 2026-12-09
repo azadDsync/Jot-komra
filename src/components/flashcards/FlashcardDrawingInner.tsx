@@ -9,6 +9,7 @@ import type {
 } from "@excalidraw/excalidraw/types";
 import type { OrderedExcalidrawElement } from "@excalidraw/excalidraw/element/types";
 import "@excalidraw/excalidraw/index.css";
+import { pickSanitizedDrawingAppState } from "@/lib/drawing-export";
 import { useTheme } from "../ThemeProvider";
 
 if (typeof window !== "undefined") {
@@ -27,6 +28,7 @@ interface FlashcardDrawingInnerProps {
   initialAppState: Record<string, unknown>;
   initialFiles: Record<string, unknown>;
   sceneRef: React.MutableRefObject<FlashcardDrawingSceneRefValue>;
+  onSceneDirty?: (scene: FlashcardDrawingSceneRefValue) => void;
 }
 
 export default function FlashcardDrawingInner({
@@ -34,9 +36,15 @@ export default function FlashcardDrawingInner({
   initialAppState,
   initialFiles,
   sceneRef,
+  onSceneDirty,
 }: FlashcardDrawingInnerProps) {
   const { resolvedTheme } = useTheme();
   const initializedRef = useRef(false);
+  const onSceneDirtyRef = useRef(onSceneDirty);
+
+  useEffect(() => {
+    onSceneDirtyRef.current = onSceneDirty;
+  }, [onSceneDirty]);
 
   useEffect(() => {
     if (!initializedRef.current) {
@@ -70,20 +78,15 @@ export default function FlashcardDrawingInner({
       appState: AppState,
       files: BinaryFiles,
     ) => {
-      sceneRef.current = {
+      const nextScene: FlashcardDrawingSceneRefValue = {
         elements: elements.map((el) => ({ ...el })),
-        appState: {
-          viewBackgroundColor: appState.viewBackgroundColor,
-          currentItemStrokeColor: appState.currentItemStrokeColor,
-          currentItemBackgroundColor: appState.currentItemBackgroundColor,
-          currentItemStrokeWidth: appState.currentItemStrokeWidth,
-          currentItemRoughness: appState.currentItemRoughness,
-          zoom: appState.zoom,
-          scrollX: appState.scrollX,
-          scrollY: appState.scrollY,
-        },
+        appState: pickSanitizedDrawingAppState(
+          appState as unknown as Record<string, unknown>,
+        ) as Partial<AppState>,
         files: { ...files },
       };
+      sceneRef.current = nextScene;
+      onSceneDirtyRef.current?.(nextScene);
     },
     [sceneRef],
   );

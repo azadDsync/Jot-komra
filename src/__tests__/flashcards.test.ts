@@ -2,9 +2,12 @@ import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import {
+  clampPlacement,
   DEFAULT_DECK_STYLE,
+  defaultMediaPlacement,
   getTypographyCss,
   hasFlashcardSideContent,
+  hasSpatialLayout,
   parseBulkCardInput,
   resolveDeckTypography,
 } from "@/lib/flashcards";
@@ -157,5 +160,81 @@ describe("flashcards rich media, typography, and bulk creation", () => {
     expect(updatedSingle?.backDrawing?.elements).toHaveLength(1);
     const codeCard = stored.find((c) => c.cardStyle?.fontFamily === "mono");
     expect(codeCard?.backImages?.[0]?.name).toBe("tree.png");
+  });
+
+  it("supports spatial draggable placements, textless whole-canvas cards, and occlusion text labels", async () => {
+    const clamped = clampPlacement({ x: 90, y: -5, w: 30, zIndex: 12 });
+    expect(clamped).toEqual({ x: 68, y: 2, w: 30, zIndex: 12 });
+    expect(defaultMediaPlacement(0, true)).toMatchObject({ x: 6, y: 36, w: 42 });
+    expect(
+      hasSpatialLayout({
+        images: [
+          {
+            id: "p1",
+            dataUrl: "data:image/png;base64,AAA",
+            placement: { x: 10, y: 20, w: 40 },
+          },
+        ],
+      }),
+    ).toBe(true);
+
+    const ws = await createWorkspace("Canvas Cards WS");
+    const deck = await createWorkspaceItem({
+      workspaceId: ws.id,
+      parentId: null,
+      type: "deck",
+      title: "Canvas & Labels",
+    });
+
+    const canvasCard = await createFlashcard({
+      deckId: deck.id,
+      front: "",
+      back: "",
+      frontSurface: "canvas",
+      backSurface: "canvas",
+      frontDrawing: {
+        elements: [{ id: "el-f", type: "freedraw" }],
+        appState: {},
+        files: {},
+        previewDataUrl: "data:image/svg+xml;charset=utf-8,<svg/>",
+      },
+      backDrawing: {
+        elements: [{ id: "el-b", type: "freedraw" }],
+        appState: {},
+        files: {},
+        previewDataUrl: "data:image/svg+xml;charset=utf-8,<svg/>",
+      },
+    });
+    expect(canvasCard.frontSurface).toBe("canvas");
+    expect(canvasCard.backSurface).toBe("canvas");
+
+    const occlusionCard = await createFlashcard({
+      deckId: deck.id,
+      kind: "image-occlusion",
+      front: "Heart",
+      back: "Heart",
+      occlusion: {
+        imageDataUrl: "data:image/png;base64,AAA",
+        boxes: [
+          {
+            id: "b1",
+            x: 0.2,
+            y: 0.3,
+            w: 0.25,
+            h: 0.1,
+            label: "Aorta",
+            hint: "Main artery",
+            color: "amber",
+          },
+        ],
+        annotations: [
+          { id: "ann1", x: 0.55, y: 0.18, text: "Anterior view", color: "sky" },
+        ],
+        activeBoxId: "b1",
+        hideMode: "hide-all-guess-one",
+      },
+    });
+    expect(occlusionCard.occlusion?.annotations).toHaveLength(1);
+    expect(occlusionCard.occlusion?.boxes[0]?.hint).toBe("Main artery");
   });
 });

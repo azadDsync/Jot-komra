@@ -33,10 +33,21 @@ export interface ItemCover {
   value: string;
 }
 
+export interface FlashcardMediaPlacement {
+  x: number;
+  y: number;
+  w: number;
+  h?: number;
+  zIndex?: number;
+}
+
+export type FlashcardSideSurface = "rich" | "canvas";
+
 export interface FlashcardImageAttachment {
   id: string;
   dataUrl: string;
   name?: string;
+  placement?: FlashcardMediaPlacement;
 }
 
 export interface FlashcardDrawingData {
@@ -44,9 +55,12 @@ export interface FlashcardDrawingData {
   appState: Record<string, unknown>;
   files: Record<string, unknown>;
   previewDataUrl: string;
+  placement?: FlashcardMediaPlacement;
 }
 
 export type FlashcardKind = "basic" | "cloze" | "image-occlusion";
+
+export type OcclusionColorKey = "sky" | "amber" | "emerald" | "rose" | "violet";
 
 export interface OcclusionMaskBox {
   id: string;
@@ -55,6 +69,16 @@ export interface OcclusionMaskBox {
   w: number;
   h: number;
   label?: string;
+  hint?: string;
+  color?: OcclusionColorKey;
+}
+
+export interface ImageOcclusionTextAnnotation {
+  id: string;
+  x: number;
+  y: number;
+  text: string;
+  color?: "ink" | OcclusionColorKey;
 }
 
 export interface ImageOcclusionData {
@@ -64,6 +88,7 @@ export interface ImageOcclusionData {
   activeBoxId: string;
   hideMode: "hide-all-guess-one" | "hide-one";
   caption?: string;
+  annotations?: ImageOcclusionTextAnnotation[];
 }
 
 export interface Workspace {
@@ -191,6 +216,10 @@ export interface Flashcard {
   kind?: FlashcardKind;
   front: string;
   back: string;
+  frontSurface?: FlashcardSideSurface;
+  backSurface?: FlashcardSideSurface;
+  frontTextPlacement?: FlashcardMediaPlacement | null;
+  backTextPlacement?: FlashcardMediaPlacement | null;
   clozeText?: string;
   clozeTarget?: number;
   occlusion?: ImageOcclusionData;

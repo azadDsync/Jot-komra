@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { Check, Loader2, PenTool, Trash2, X } from "lucide-react";
+import { buildFlashcardDrawingData } from "@/lib/drawing-export";
 import type { FlashcardDrawingData } from "@/lib/types";
 import type { FlashcardDrawingSceneRefValue } from "./FlashcardDrawingInner";
 
@@ -56,37 +57,13 @@ function FlashcardDrawingModalInner({
   const handleSave = async () => {
     setSaving(true);
     try {
-      const activeElements = sceneRef.current.elements.filter(
-        (el) => !el.isDeleted,
-      );
-      if (activeElements.length === 0) {
-        onSave(null);
-        onClose();
-        return;
-      }
-
-      const { exportToSvg } = await import("@excalidraw/excalidraw");
-      const svgEl = await exportToSvg({
-        elements: activeElements as never[],
-        appState: {
-          ...(sceneRef.current.appState ?? {}),
-          exportWithDarkMode: false,
-          exportBackground: false,
-        } as never,
-        files: sceneRef.current.files as never,
-        exportPadding: 14,
+      const built = await buildFlashcardDrawingData({
+        elements: sceneRef.current.elements,
+        appState: sceneRef.current.appState as Record<string, unknown>,
+        files: sceneRef.current.files as Record<string, unknown>,
+        existingPlacement: initialDrawing?.placement,
       });
-      const svgString = new XMLSerializer().serializeToString(svgEl);
-      const previewDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-        svgString,
-      )}`;
-
-      onSave({
-        elements: activeElements.map((el) => ({ ...el })),
-        appState: { ...(sceneRef.current.appState ?? {}) },
-        files: { ...(sceneRef.current.files ?? {}) },
-        previewDataUrl,
-      });
+      onSave(built);
       onClose();
     } finally {
       setSaving(false);
