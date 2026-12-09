@@ -51,7 +51,7 @@ function TemplatesModalInner({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Komra Templates"
+        aria-label="Jot Komra Templates"
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: "var(--komra-bg-elevated)",

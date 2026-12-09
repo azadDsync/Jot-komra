@@ -2077,7 +2077,7 @@ export async function importKomraSnapshotFile(
   try {
     parsed = JSON.parse(raw) as KomraBackupPayload;
   } catch {
-    throw new Error(`"${file.name}" is not valid Komra JSON.`);
+    throw new Error(`"${file.name}" is not valid Jot Komra JSON.`);
   }
   return importWorkspaceBackup(parsed);
 }

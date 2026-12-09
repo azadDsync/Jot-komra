@@ -62,8 +62,13 @@ import { KomraLoadingScreen, KomraLogo } from "./KomraLogo";
 
 export function KomraWorkspace() {
   const [booted, setBooted] = useState(false);
+  const [bootAttempt, setBootAttempt] = useState(0);
+  const [bootError, setBootError] = useState(false);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeItemSelectionSection, setActiveItemSelectionSection] = useState<
+    "favorites" | "organize"
+  >("organize");
   const [activeView, setActiveView] = useState<
     "item" | "all" | "review" | "exam" | "trash"
   >("item");
@@ -165,56 +170,62 @@ export function KomraWorkspace() {
     let active = true;
 
     const init = async () => {
-      const seeded = await ensureSeededWorkspace();
-      if (!active) return;
+      try {
+        const seeded = await ensureSeededWorkspace();
+        if (!active) return;
 
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlItemId = urlParams.get("id");
-      let targetWorkspaceId = seeded.workspaceId;
-      let targetItemId = seeded.activeItemId;
+        const urlParams = new URLSearchParams(window.location.search);
+        const urlItemId = urlParams.get("id");
+        let targetWorkspaceId = seeded.workspaceId;
+        let targetItemId = seeded.activeItemId;
 
-      if (urlItemId) {
-        const urlItem = await db.items.get(urlItemId);
-        if (urlItem && !urlItem.trashedAt) {
-          targetWorkspaceId = urlItem.workspaceId;
-          targetItemId = urlItem.id;
+        if (urlItemId) {
+          const urlItem = await db.items.get(urlItemId);
+          if (urlItem && !urlItem.trashedAt) {
+            targetWorkspaceId = urlItem.workspaceId;
+            targetItemId = urlItem.id;
+          }
         }
-      }
 
-      const wsItems = await db.items
-        .where("workspaceId")
-        .equals(targetWorkspaceId)
-        .filter((i) => !i.trashedAt)
-        .toArray();
-      const parentSet = new Set<string>();
-      for (const item of wsItems) {
-        if (item.parentId) parentSet.add(item.parentId);
-      }
+        const wsItems = await db.items
+          .where("workspaceId")
+          .equals(targetWorkspaceId)
+          .filter((i) => !i.trashedAt)
+          .toArray();
+        const parentSet = new Set<string>();
+        for (const item of wsItems) {
+          if (item.parentId) parentSet.add(item.parentId);
+        }
 
-      const [savedReadingPrefs, savedBackupAt] = await Promise.all([
-        getReadingPreferences(),
-        getLastBackupAt(),
-      ]);
-      if (!active) return;
+        const [savedReadingPrefs, savedBackupAt] = await Promise.all([
+          getReadingPreferences(),
+          getLastBackupAt(),
+        ]);
+        if (!active) return;
 
-      setReadingPrefs(savedReadingPrefs);
-      setLastBackupAt(savedBackupAt);
-      setExpandedIds(parentSet);
-      setActiveWorkspaceId(targetWorkspaceId);
-      setActiveItemId(targetItemId);
-      setActiveView(targetItemId ? "item" : "all");
-      setNowMs(Date.now());
-      if (window.innerWidth < 768) {
-        setSidebarCollapsed(true);
+        setReadingPrefs(savedReadingPrefs);
+        setLastBackupAt(savedBackupAt);
+        setExpandedIds(parentSet);
+        setActiveWorkspaceId(targetWorkspaceId);
+        setActiveItemId(targetItemId);
+        setActiveView(targetItemId ? "item" : "all");
+        setNowMs(Date.now());
+        if (window.innerWidth < 768) {
+          setSidebarCollapsed(true);
+        }
+        setBooted(true);
+      } catch (error) {
+        if (!active) return;
+        console.error("Jot Komra could not open the local workspace", error);
+        setBootError(true);
       }
-      setBooted(true);
     };
 
     void init();
     return () => {
       active = false;
     };
-  }, []);
+  }, [bootAttempt]);
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -330,7 +341,7 @@ export function KomraWorkspace() {
   }, []);
 
   const handleSelectItem = useCallback(
-    (id: string) => {
+    (id: string, section: "favorites" | "organize" = "organize") => {
       const target = items.find((i) => i.id === id);
       const ancestorIds: string[] = [];
       let cursor = target;
@@ -349,6 +360,7 @@ export function KomraWorkspace() {
         });
       }
       setActiveItemId(id);
+      setActiveItemSelectionSection(section);
       setActiveView("item");
       setIsSaving(false);
       setNowMs(Date.now());
@@ -375,6 +387,7 @@ export function KomraWorkspace() {
     setExpandedIds(parentSet);
     const first = wsItems.find((i) => i.type !== "folder") ?? wsItems[0] ?? null;
     setActiveItemId(first?.id ?? null);
+    setActiveItemSelectionSection("organize");
     setActiveView(first ? "item" : "all");
     await savePreference("activeItemId", first?.id ?? null);
   }, []);
@@ -383,6 +396,7 @@ export function KomraWorkspace() {
     const ws = await createWorkspace(name);
     setActiveWorkspaceId(ws.id);
     setActiveItemId(null);
+    setActiveItemSelectionSection("organize");
     setActiveView("all");
   }, []);
 
@@ -409,6 +423,7 @@ export function KomraWorkspace() {
         });
       }
       setActiveItemId(created.id);
+      setActiveItemSelectionSection("organize");
       setActiveView("item");
       void savePreference("activeItemId", created.id);
       if (type !== "folder") {
@@ -481,6 +496,7 @@ export function KomraWorkspace() {
     const dup = await duplicateWorkspaceItem(id);
     if (dup) {
       setActiveItemId(dup.id);
+      setActiveItemSelectionSection("organize");
       setActiveView("item");
       void savePreference("activeItemId", dup.id);
     }
@@ -497,6 +513,7 @@ export function KomraWorkspace() {
         const nextItem =
           remaining.find((i) => i.type !== "folder") ?? remaining[0] ?? null;
         setActiveItemId(nextItem?.id ?? null);
+        setActiveItemSelectionSection("organize");
         if (!nextItem) setActiveView("all");
         void savePreference("activeItemId", nextItem?.id ?? null);
       }
@@ -528,6 +545,7 @@ export function KomraWorkspace() {
         });
       }
       setActiveItemId(id);
+      setActiveItemSelectionSection("organize");
       setActiveView("item");
       void savePreference("activeItemId", id);
     }
@@ -541,6 +559,31 @@ export function KomraWorkspace() {
     if (!activeWorkspaceId) return;
     await emptyWorkspaceTrash(activeWorkspaceId);
   }, [activeWorkspaceId]);
+
+  if (bootError) {
+    return (
+      <main
+        aria-live="assertive"
+        className="flex h-screen w-screen flex-col items-center justify-center gap-4 bg-[var(--komra-bg-primary)] px-6 text-center text-[var(--komra-text-primary)]"
+      >
+        <h1 className="text-xl font-semibold">Could not open your workspace</h1>
+        <p className="max-w-md text-sm text-[var(--komra-text-secondary)]">
+          Check that browser storage is available, then try again. Your local
+          workspace data is not intentionally cleared by this error.
+        </p>
+        <button
+          className="rounded-full bg-[var(--komra-btn-primary-bg)] px-5 py-2.5 font-medium text-[var(--komra-btn-primary-fg)]"
+          onClick={() => {
+            setBootError(false);
+            setBootAttempt((attempt) => attempt + 1);
+          }}
+          type="button"
+        >
+          Retry
+        </button>
+      </main>
+    );
+  }
 
   if (!booted) {
     return <KomraLoadingScreen />;
@@ -560,6 +603,7 @@ export function KomraWorkspace() {
         items={items}
         searchIndex={searchIndex}
         activeItemId={activeItemId}
+        activeItemSelectionSection={activeItemSelectionSection}
         activeView={activeView}
         trashedCount={trashedItems.length}
         dueCountByDeck={dueCountByDeck}
@@ -850,6 +894,7 @@ export function KomraWorkspace() {
         onWorkspaceRestored={(next) => {
           setActiveWorkspaceId(next.workspaceId);
           setActiveItemId(next.activeItemId);
+          setActiveItemSelectionSection("organize");
           setActiveView(next.activeItemId ? "item" : "all");
         }}
       />
@@ -878,6 +923,7 @@ export function KomraWorkspace() {
           });
           if (firstItemId) {
             setActiveItemId(firstItemId);
+            setActiveItemSelectionSection("organize");
             setActiveView("item");
             void savePreference("activeItemId", firstItemId);
           }
@@ -885,6 +931,7 @@ export function KomraWorkspace() {
         onSnapshotRestored={(next) => {
           setActiveWorkspaceId(next.workspaceId);
           setActiveItemId(next.activeItemId);
+          setActiveItemSelectionSection("organize");
           setActiveView(next.activeItemId ? "item" : "all");
         }}
       />
@@ -900,6 +947,7 @@ export function KomraWorkspace() {
             return next;
           });
           setActiveItemId(createdId);
+          setActiveItemSelectionSection("organize");
           setActiveView("item");
           void savePreference("activeItemId", createdId);
         }}

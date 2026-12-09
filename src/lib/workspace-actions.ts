@@ -99,7 +99,7 @@ function createStarterBlocks() {
       content: [
         {
           type: "text",
-          text: "Komra combines structured rich-text notes, freeform Excalidraw canvases, and spaced-repetition flashcards in one offline-first workspace.",
+          text: "Jot Komra combines structured rich-text notes, freeform Excalidraw canvases, and spaced-repetition flashcards in one offline-first workspace.",
           styles: {},
         },
       ],
@@ -465,7 +465,7 @@ export async function ensureSeededWorkspace(): Promise<{
             workspaceId,
             parentId: folderId,
             type: "text",
-            title: "Welcome to Komra",
+            title: "Welcome to Jot Komra",
             isFavorite: true,
             editorMode: "page",
             order: 0,
@@ -1871,7 +1871,7 @@ export async function importWorkspaceBackup(
     !Array.isArray(payload.workspaces) ||
     !Array.isArray(payload.items)
   ) {
-    throw new Error("Invalid Komra backup file format.");
+    throw new Error("Invalid Jot Komra backup file format.");
   }
 
   await db.transaction(

@@ -2,6 +2,7 @@ const CACHE_NAME = "komra-offline-v1";
 
 const CORE_ASSETS = [
   "/",
+  "/app",
   "/manifest.webmanifest",
   "/komra-icon.svg",
   "/icon-192.png",
@@ -15,12 +16,14 @@ const CORE_ASSETS = [
 async function precacheAppShell() {
   const cache = await caches.open(CACHE_NAME);
   let assetSet = new Set(CORE_ASSETS);
+  let hasPrecacheManifest = false;
 
   try {
     const res = await fetch("/sw-precache.json", { cache: "no-store" });
     if (res.ok) {
       const manifest = await res.json();
       if (Array.isArray(manifest.assets)) {
+        hasPrecacheManifest = true;
         for (const asset of manifest.assets) {
           if (typeof asset === "string" && asset.startsWith("/")) {
             assetSet.add(asset);
@@ -53,6 +56,22 @@ async function precacheAppShell() {
       }),
     );
   }
+
+  if (hasPrecacheManifest) {
+    const currentAssets = new Set(urls);
+    const cachedRequests = await cache.keys();
+    await Promise.all(
+      cachedRequests
+        .filter((request) => {
+          const pathname = new URL(request.url).pathname;
+          const isVersionedAsset =
+            pathname.startsWith("/_next/static/") ||
+            pathname.startsWith("/excalidraw-assets/");
+          return isVersionedAsset && !currentAssets.has(pathname);
+        })
+        .map((request) => cache.delete(request)),
+    );
+  }
 }
 
 self.addEventListener("install", (event) => {
@@ -83,22 +102,30 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === "/sw.js" || url.pathname === "/sw-precache.json") return;
 
-  // Navigation requests (e.g. / or /?id=...) -> network-first with cached / fallback
+  // Keep the landing page and workspace shells separate for offline navigation.
   if (request.mode === "navigate") {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
+        const appShell =
+          url.pathname === "/app" || url.pathname.startsWith("/app/")
+            ? "/app"
+            : "/";
         try {
           const networkResponse = await fetch(request);
           if (networkResponse.ok) {
-            void cache.put("/", networkResponse.clone());
+            if (url.pathname === "/" || appShell === "/app") {
+              void cache.put(appShell, networkResponse.clone());
+            }
           }
           return networkResponse;
         } catch {
           const cached =
-            (await cache.match("/")) || (await cache.match(request));
+            (await cache.match(request)) ||
+            (await cache.match(appShell)) ||
+            (await cache.match("/"));
           if (cached) return cached;
-          return new Response("Offline — Komra shell not yet cached.", {
+          return new Response("Offline — Jot Komra shell not yet cached.", {
             status: 503,
             headers: { "Content-Type": "text/plain; charset=utf-8" },
           });

@@ -14,8 +14,8 @@ export function ServiceWorkerRegistrar() {
 
     navigator.serviceWorker
       .register("/sw.js", { scope: "/", updateViaCache: "none" })
-      .catch(() => {
-        // Ignore registration errors in restricted browser contexts
+      .catch((error: unknown) => {
+        console.error("Jot Komra offline support could not be registered", error);
       });
   }, []);
 

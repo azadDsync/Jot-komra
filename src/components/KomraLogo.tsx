@@ -28,7 +28,7 @@ export function KomraLogo({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
-      aria-label="Komra logo"
+      aria-label="Jot Komra logo"
     >
       <defs>
         <linearGradient
@@ -74,7 +74,7 @@ export function KomraLoadingScreen() {
           className="text-sm font-medium tracking-tight"
           style={{ color: "var(--komra-text-secondary)" }}
         >
-          Loading Komra…
+          Loading Jot Komra…
         </div>
       </div>
     </div>

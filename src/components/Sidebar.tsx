@@ -59,6 +59,7 @@ interface SidebarProps {
   items: WorkspaceItem[];
   searchIndex?: WorkspaceSearchIndex;
   activeItemId: string | null;
+  activeItemSelectionSection: "favorites" | "organize";
   activeView: "item" | "all" | "review" | "exam" | "trash";
   trashedCount: number;
   dueCountByDeck: Map<string, number>;
@@ -74,7 +75,10 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   onSelectWorkspace: (workspaceId: string) => void;
   onCreateWorkspace: (name: string) => void;
-  onSelectItem: (itemId: string) => void;
+  onSelectItem: (
+    itemId: string,
+    section?: "favorites" | "organize",
+  ) => void;
   onSelectAllView: () => void;
   onSelectReviewView: () => void;
   onSelectExamView: () => void;
@@ -106,6 +110,7 @@ export function Sidebar({
   items,
   searchIndex,
   activeItemId,
+  activeItemSelectionSection,
   activeView,
   trashedCount,
   dueCountByDeck,
@@ -315,7 +320,7 @@ export function Sidebar({
               className="min-w-0 flex-1 truncate text-[13.5px] font-semibold"
               style={{ color: "var(--komra-text-primary)" }}
             >
-              {activeWorkspace?.name ?? "Komra"}
+              {activeWorkspace?.name ?? "Jot Komra"}
             </span>
             <ChevronsUpDown
               size={13}
@@ -588,7 +593,7 @@ export function Sidebar({
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => onSelectItem(item.id)}
+                      onClick={() => onSelectItem(item.id, "organize")}
                       className={`flex w-full flex-col rounded-lg px-2.5 py-1.5 text-left transition-all ${
                         selected
                           ? "komra-nav-active"
@@ -661,7 +666,9 @@ export function Sidebar({
                   ) : (
                     favoriteItems.map((fav) => {
                       const isSelected =
-                        activeView === "item" && activeItemId === fav.id;
+                        activeView === "item" &&
+                        activeItemId === fav.id &&
+                        activeItemSelectionSection === "favorites";
                       const dueCount =
                         fav.type === "deck"
                           ? (dueCountByDeck.get(fav.id) ?? 0)
@@ -669,7 +676,7 @@ export function Sidebar({
                       return (
                         <div
                           key={fav.id}
-                          onClick={() => onSelectItem(fav.id)}
+                          onClick={() => onSelectItem(fav.id, "favorites")}
                           className={`group flex h-7 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[12.5px] transition-all ${
                             isSelected
                               ? "komra-nav-active"
@@ -860,7 +867,11 @@ export function Sidebar({
                         depth={0}
                         childrenByParent={childrenByParent}
                         expandedIds={expandedIds}
-                        activeItemId={activeItemId}
+                        activeItemId={
+                          activeItemSelectionSection === "organize"
+                            ? activeItemId
+                            : null
+                        }
                         activeAncestorIds={activeAncestorIds}
                         activeView={activeView}
                         dueCountByDeck={dueCountByDeck}
@@ -884,7 +895,7 @@ export function Sidebar({
                         }}
                         onToggleExpand={onToggleExpand}
                         onExpandFolder={onExpandFolder}
-                        onSelectItem={onSelectItem}
+                        onSelectItem={(id) => onSelectItem(id, "organize")}
                         onOpenCreateMenu={(rect, parentItem) =>
                           setCreatePopover({ anchorRect: rect, parentItem })
                         }
@@ -1033,7 +1044,7 @@ export function Sidebar({
           />
           {isOnline ? "Saved on this device · IndexedDB" : "Offline mode · Local"}
         </span>
-        <span className="font-mono text-[10px]">Komra</span>
+        <span className="font-mono text-[10px]">Jot Komra</span>
       </div>
 
       {/* 4-Choice Creation Popover (Folder, Text Note, Canvas Note, Flashcard Deck) */}

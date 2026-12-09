@@ -4,11 +4,12 @@ export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Komra — Visual Learning Workspace",
-    short_name: "Komra",
+    name: "Jot Komra — Visual Learning Workspace",
+    short_name: "Jot Komra",
     description:
       "Open-source offline-first visual learning workspace combining structured notes, infinite canvases, and FSRS spaced-repetition flashcards.",
-    start_url: "/",
+    start_url: "/app",
+    scope: "/",
     display: "standalone",
     background_color: "#19191b",
     theme_color: "#1e96eb",

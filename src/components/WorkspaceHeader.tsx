@@ -199,7 +199,7 @@ export function WorkspaceHeader({
             className="hidden shrink-0 rounded px-1.5 py-0.5 font-medium transition-colors hover:bg-black/[0.05] sm:inline-flex dark:hover:bg-white/[0.06]"
             style={{ color: "var(--komra-text-secondary)" }}
           >
-            {workspace?.name ?? "Komra"}
+            {workspace?.name ?? "Jot Komra"}
           </button>
 
           {activeView === "all" ||

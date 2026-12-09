@@ -76,7 +76,7 @@ const NAV_ITEMS: {
         label: "Keyboard shortcuts",
         icon: <Keyboard size={15} />,
       },
-      { id: "about", label: "About Komra", icon: <Info size={15} /> },
+      { id: "about", label: "About Jot Komra", icon: <Info size={15} /> },
     ],
   },
   {
@@ -120,7 +120,7 @@ const UI_STYLE_OPTIONS: {
   {
     id: "simple",
     name: "Simple (Legacy)",
-    subtitle: "Classic crisp minimalist Komra UI",
+    subtitle: "Classic crisp minimalist Jot Komra UI",
     swatches: ["#F5F5F7", "#FFFFFF", "#1E96EB"],
   },
 ];
@@ -255,7 +255,7 @@ function SettingsModalInner({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Komra Settings"
+        aria-label="Jot Komra Settings"
         onClick={(e) => e.stopPropagation()}
         className="komra-popover komra-anim-pop flex h-[min(640px,88vh)] w-[min(880px,95vw)] overflow-hidden rounded-2xl"
       >
@@ -354,7 +354,7 @@ function SettingsModalInner({
                 className="mt-1 text-[13px]"
                 style={{ color: "var(--komra-text-secondary)" }}
               >
-                Customize Komra&apos;s interface style, colour mode, and reading
+                Customize Jot Komra&apos;s interface style, colour mode, and reading
                 comfort across editors and study sessions.
               </p>
 
@@ -982,7 +982,7 @@ function SettingsModalInner({
                       className="text-[11.5px]"
                       style={{ color: "var(--komra-text-muted)" }}
                     >
-                      Restore a previously exported Komra workspace archive
+                      Restore a previously exported Jot Komra workspace archive
                     </div>
                   </div>
                   <Upload size={16} className="text-[var(--komra-accent)]" />
@@ -1029,7 +1029,7 @@ function SettingsModalInner({
                     className="text-[18px] font-semibold"
                     style={{ color: "var(--komra-text-primary)" }}
                   >
-                    Komra Visual Learning Workspace
+                    Jot Komra Visual Learning Workspace
                   </h2>
                   <p
                     className="text-[12.5px]"
@@ -1044,7 +1044,7 @@ function SettingsModalInner({
                 className="mt-5 text-[13.5px] leading-relaxed"
                 style={{ color: "var(--komra-text-secondary)" }}
               >
-                Komra unifies structured block documents, infinite visual
+                Jot Komra unifies structured block documents, infinite visual
                 canvases, and FSRS spaced-repetition flashcards into one fast
                 static web workspace backed by IndexedDB.
               </p>
@@ -1069,6 +1069,21 @@ function SettingsModalInner({
                   <li>• lucide-react (ISC) — UI Iconography</li>
                 </ul>
               </div>
+
+              <nav
+                aria-label="Jot Komra information"
+                className="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-[12.5px]"
+              >
+                <a className="underline underline-offset-2" href="/about">
+                  Full product description
+                </a>
+                <a className="underline underline-offset-2" href="/privacy">
+                  Privacy policy
+                </a>
+                <a className="underline underline-offset-2" href="/terms">
+                  Terms of use
+                </a>
+              </nav>
             </div>
           )}
 

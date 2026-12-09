@@ -116,10 +116,10 @@ const IMPORT_OPTIONS: ImportOption[] = [
   },
   {
     kind: "snapshot",
-    label: "Komra Snapshot (.json)",
+    label: "Jot Komra Snapshot (.json)",
     accept: ".json",
     multiple: false,
-    hint: "Restores a full Komra workspace backup exported from Settings.",
+    hint: "Restores a full Jot Komra workspace backup exported from Settings.",
     icon: <Database size={16} className="text-amber-500" />,
   },
 ];
@@ -233,7 +233,7 @@ function ImportModalInner({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Import into Komra"
+        aria-label="Import into Jot Komra"
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: "var(--komra-bg-elevated)",

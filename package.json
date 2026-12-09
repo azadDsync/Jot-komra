@@ -9,9 +9,10 @@
     "prebuild": "node scripts/copy-excalidraw-assets.mjs",
     "build": "next build",
     "postbuild": "node scripts/generate-sw-precache.mjs",
-    "start": "next start",
+    "start": "node scripts/serve-static.mjs",
     "lint": "eslint",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "ts-fsrs": "^5.4.2"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

@@ -2,6 +2,36 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+.prose-komra h2 {
+  color: #26201c;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.prose-komra h3 {
+  color: #26201c;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.prose-komra p,
+.prose-komra li {
+  color: #544a42;
+  line-height: 1.8;
+}
+
+.prose-komra ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+
+.prose-komra a {
+  color: #704610;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @font-face {
   font-family: "KomraVirgil";
   src: url("/excalidraw-assets/fonts/Virgil/Virgil-Regular.woff2") format("woff2");
