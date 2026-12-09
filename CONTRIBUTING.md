@@ -1,38 +1,35 @@
 # Contributing to Jot Komra
 
-Thanks for your interest in improving Jot Komra. Contributions can include bug
-fixes, accessibility improvements, tests, documentation, and focused feature
-work.
+Thank you for helping improve Jot Komra. Bug fixes, accessibility work, tests,
+documentation, and focused feature contributions are welcome.
 
-## Before opening a pull request
+## Start with an issue
 
-- For substantial changes, open an issue first to discuss the problem and
-  proposed approach.
-- Keep each change focused, and describe the user-facing behavior it changes.
-- Do not include credentials, private user data, or workspace backups in issues
-  or commits.
-- Only contribute code, documentation, and assets that you have the right to
-  share. Check the licenses of any new dependencies or assets.
+For a substantial feature or behavior change, open an issue before investing
+time in implementation so the approach and scope can be discussed. For bug
+reports, include the app version or commit, browser and OS, reproduction steps,
+and expected versus actual behavior. Never attach credentials, private user
+data, or a workspace backup to a public issue.
 
 ## Development setup
 
 Use Node.js 22 and npm:
 
 ```bash
-git clone <repository-url>
-cd <repository-directory>
+git clone https://github.com/azadDsync/Jot-komra.git
+cd Jot-komra
 npm ci
 npm run dev
 ```
 
-The public site runs at `http://localhost:3000`; the workspace runs at
-`http://localhost:3000/app`. Optional local settings can be added to
-`.env.local` using `.env.example` as a reference. Never commit `.env.local` or
-other local environment files.
+The public site is at `http://localhost:3000`; the workspace is at
+`http://localhost:3000/app`. Optional local configuration belongs in
+`.env.local`, based on `.env.example`. Do not commit local environment files or
+secrets.
 
-## Validate your changes
+## Quality checks
 
-Run the relevant checks before submitting:
+Run the relevant checks before submitting a pull request:
 
 ```bash
 npm run lint
@@ -42,45 +39,41 @@ npx playwright install chromium   # One-time browser install
 npm run test:e2e
 ```
 
-Build before running E2E tests: Playwright serves the generated static export
-from `out/`. The same checks run in GitHub Actions. If you change behavior,
-include focused tests that cover the new behavior or the regression.
+Build before running E2E tests; Playwright serves the generated static export
+from `out/`. CI runs the same checks. Add focused tests for behavior changes
+and regressions. For browser tests, prefer accessible role- or
+label-based locators and assertions on observable UI state instead of fixed
+delays.
 
-For browser tests, prefer role- and label-based locators and assertions that
-wait for the expected UI state. Avoid fixed sleeps where an observable
-condition can be tested instead.
+## Project constraints
 
-## Project considerations
-
-- **Static export:** The app is deployed as static files. Keep routes and
-  features compatible with `output: "export"`; do not rely on a Next.js
-  server-only runtime.
+- **Static deployment:** Keep features compatible with Next.js
+  `output: "export"`; do not rely on a server-only runtime.
 - **Local-first data:** Workspace data lives in browser IndexedDB. Preserve
-  existing data and backup compatibility when changing schemas or import/export
-  behavior.
-- **Offline support:** Changes to routes, assets, or caching can affect
-  offline startup. Verify the workspace after a production build when relevant.
-- **Privacy:** Workspace content should not be sent to a server. Optional
+  existing data and JSON backup compatibility when changing schemas or
+  import/export behavior.
+- **Offline behavior:** Route, asset, or service-worker changes can affect
+  offline startup. Verify the production build and offline flow when relevant.
+- **Privacy:** Do not transmit workspace content to a server. Optional
   Analytics must remain consent-based.
-- **Accessibility:** Keep controls keyboard-operable and provide accessible
-  names for interactive elements.
-- **Build assets:** `prebuild` and `postbuild` handle required static assets and
-  the service-worker precache manifest. Use `npm run build` for a production
-  build.
+- **Accessibility and responsiveness:** Keep interactions keyboard-operable,
+  provide accessible names, and check visual changes at narrow viewport sizes.
+- **Build assets:** `prebuild` and `postbuild` prepare copied assets and the
+  service-worker precache manifest. Use `npm run build` rather than calling
+  `next build` directly.
 
 ## Pull request checklist
 
-- [ ] Explain the problem and summarize the change.
-- [ ] Include relevant tests and report which checks you ran.
-- [ ] Update related documentation when behavior or setup changes.
-- [ ] Check the UI at a narrow viewport for visual changes.
-- [ ] Confirm no secrets, generated build output, or unrelated changes are
-      included.
+- [ ] Describe the user problem and the behavior changed.
+- [ ] Keep the change focused and update related documentation.
+- [ ] Add or update tests, and list the checks you ran.
+- [ ] Include a screenshot for meaningful visual changes.
+- [ ] Confirm generated output, local data, and secrets are not included.
 
-Use a short, descriptive commit title. A Conventional Commit style is welcome,
-for example `fix: avoid duplicate selected sidebar rows`.
+Use a concise, descriptive commit title. Conventional Commit prefixes are
+welcome, for example `fix: avoid duplicate selected sidebar rows`.
 
 ## License
 
-Jot Komra is licensed under the MIT License. By contributing, ensure your
-contribution can be distributed with the project under that license.
+Jot Komra is MIT-licensed. Only submit material you have the right to
+contribute and distribute under the project license.
