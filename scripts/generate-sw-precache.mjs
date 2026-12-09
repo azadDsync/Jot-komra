@@ -8,7 +8,15 @@ if (!fs.existsSync(outDir)) {
   process.exit(0);
 }
 
-const PRECACHE_PREFIXES = ["/_next/static/", "/excalidraw-assets/", "/sql-wasm/"];
+const PRECACHE_PREFIXES = [
+  "/_next/static/",
+  "/excalidraw-assets/",
+  "/sql-wasm/",
+  "/pdfjs/pdf.worker.min.mjs",
+  "/pdfjs/wasm/",
+  "/pdfjs/iccs/",
+  "/pdfjs/standard_fonts/",
+];
 const assets = [];
 
 function walk(dir) {

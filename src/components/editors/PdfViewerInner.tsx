@@ -103,6 +103,7 @@ function dataUrlToUint8Array(dataUrl: string): Uint8Array {
 }
 
 interface PdfPageSurfaceProps {
+  pdfjs: typeof import("pdfjs-dist");
   pdfDoc: PdfDocHandle;
   pageNumber: number;
   scale: number;
@@ -115,6 +116,7 @@ interface PdfPageSurfaceProps {
 }
 
 function PdfPageSurface({
+  pdfjs,
   pdfDoc,
   pageNumber,
   scale,
@@ -143,7 +145,6 @@ function PdfPageSurface({
 
     async function paintPage() {
       try {
-        const pdfjs = await import("pdfjs-dist");
         const safePage = clampPdfPage(pageNumber, pdfDoc.numPages);
         const page = await pdfDoc.getPage(safePage);
         if (cancelled) return;
@@ -207,7 +208,7 @@ function PdfPageSurface({
         canvas.height = 0;
       }
     };
-  }, [pdfDoc, pageNumber, scale, pageScopeKey]);
+  }, [pdfjs, pdfDoc, pageNumber, scale, pageScopeKey]);
 
   useEffect(() => {
     if (!selection) return;
@@ -426,6 +427,7 @@ export default function PdfViewerInner({
 }: PdfViewerInnerProps) {
   const [loadedDoc, setLoadedDoc] = useState<{
     sourceUrl: string;
+    pdfjs: typeof import("pdfjs-dist");
     doc: PdfDocHandle;
     defaultSize: PageSize;
   } | null>(null);
@@ -451,6 +453,7 @@ export default function PdfViewerInner({
   }, [currentPage]);
 
   const pdfDoc = loadedDoc?.sourceUrl === dataUrl ? loadedDoc.doc : null;
+  const pdfjsModule = loadedDoc?.sourceUrl === dataUrl ? loadedDoc.pdfjs : null;
   const activeError =
     loadError?.sourceUrl === dataUrl ? loadError.message : null;
   const defaultSize =
@@ -466,9 +469,18 @@ export default function PdfViewerInner({
     async function initPdf() {
       try {
         const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+        const pdfBase = new URL("/pdfjs/", window.location.origin).href;
+        pdfjs.GlobalWorkerOptions.workerSrc = `${pdfBase}pdf.worker.min.mjs`;
         const bytes = dataUrlToUint8Array(dataUrl);
-        const loadingTask = pdfjs.getDocument({ data: bytes });
+        const loadingTask = pdfjs.getDocument({
+          data: bytes,
+          cMapUrl: `${pdfBase}cmaps/`,
+          cMapPacked: true,
+          standardFontDataUrl: `${pdfBase}standard_fonts/`,
+          wasmUrl: `${pdfBase}wasm/`,
+          iccUrl: `${pdfBase}iccs/`,
+          disableWorkerRendering: true,
+        });
         activeTask = loadingTask;
         const doc = (await loadingTask.promise) as unknown as PdfDocHandle;
         if (cancelled) {
@@ -489,7 +501,12 @@ export default function PdfViewerInner({
 
         setLoadError(null);
         setPageSizesByPage({ 1: base1 });
-        setLoadedDoc({ sourceUrl: dataUrl, doc, defaultSize: base1 });
+        setLoadedDoc({
+          sourceUrl: dataUrl,
+          pdfjs,
+          doc,
+          defaultSize: base1,
+        });
         onPageCountResolved(doc.numPages);
         onBasePageSizeResolved?.(base1);
       } catch (err) {
@@ -691,7 +708,7 @@ export default function PdfViewerInner({
     );
   }
 
-  if (!pdfDoc) {
+  if (!pdfDoc || !pdfjsModule) {
     return (
       <div
         className="flex h-64 items-center justify-center text-[13px]"
@@ -729,6 +746,7 @@ export default function PdfViewerInner({
           >
             {inRenderWindow ? (
               <PdfPageSurface
+                pdfjs={pdfjsModule}
                 pdfDoc={pdfDoc}
                 pageNumber={pageNum}
                 scale={scale}
