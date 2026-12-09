@@ -1,115 +1,172 @@
 # Jot Komra
 
-An open-source, offline-first visual learning workspace combining structured rich-text documents, infinite whiteboard canvases, and FSRS spaced-repetition flashcards — built to deploy completely free as a static app on **Cloudflare Pages**.
+**A private, offline-first workspace for notes, visual thinking, and active
+recall.**
+
+Jot Komra brings structured rich-text documents, infinite whiteboards, and
+FSRS-spaced-repetition flashcards into one open-source app. Workspace content
+is stored locally in your browser, and the static site can be hosted without
+an application server or database.
 
 ## Features
 
-- **AFFiNE-Inspired Workspace Shell**: Collapsible & resizable left sidebar with Favorites, Organize (Folders + drag-and-drop), and Others (Trash with restore/empty, Import, and free Templates), inline renaming, quick-filter search (`Ctrl/⌘ + K`), and Light / Dark / System themes.
-- **Universal Offline Importer**: Client-side import for Anki decks (`.apkg` SQLite packages & `.txt`/`.csv`), Notion exports (`.zip`), Obsidian vaults (`.zip`), Markdown (`.md` & media `.zip`), HTML (`.html`), Excalidraw scenes (`.excalidraw`), and Jot Komra JSON snapshots.
-- **Trash & Recovery**: Deleted items and folders move safely to Trash with one-click Undo, Restore, Delete Forever, and Empty Trash.
-- **Text Notes (`Page` | `Split` | `Edgeless Canvas`)**: Rich block editor powered by BlockNote with `/` slash commands, drag handles, offline image pasting, and an AFFiNE-style top mode switcher to sketch on an Excalidraw canvas side-by-side or full-screen.
-- **Canvas Notes**: Isolated full-viewport Excalidraw whiteboards per page ID with debounced local auto-save for elements, viewport/tool state, and pasted image files.
-- **Flashcard Decks (FSRS Spaced Repetition)**: Create, edit, search, and study Front/Back flashcards with an interactive flip-card mode and **Again / Hard / Good / Easy** recall scheduling powered by `ts-fsrs`.
-- **100% Local-First Persistence & Backup**: Stored entirely in your browser's `IndexedDB` via `Dexie`, with one-click JSON workspace export and import inside **Settings → Storage & Backup**.
+- **Structured notes:** Organize rich-text documents in folders and link related
+  ideas.
+- **Visual canvases:** Sketch and connect concepts with Excalidraw whiteboards.
+- **Flashcards:** Create decks and review cards with FSRS scheduling.
+- **Local-first storage:** Keep workspace data in browser IndexedDB; no account
+  or Jot Komra backend is required.
+- **Offline access:** Reopen the workspace offline after its assets have been
+  cached by your browser.
+- **Import and export:** Bring in supported Anki, Notion, Obsidian, Markdown,
+  HTML, and Excalidraw content, or move your workspace with a JSON backup.
+- **Workspace tools:** Favorites, folders, search, trash and recovery, templates,
+  keyboard shortcuts, and light/dark/system themes.
 
-## Open-Source Stack (Commercially Permissive)
+## Get started
 
-- **Next.js (App Router, Static Export)** & **TypeScript** — MIT
-- **@excalidraw/excalidraw** — MIT
-- **@blocknote/core**, **@blocknote/react**, **@blocknote/mantine** — MPL-2.0
-- **dexie** & **dexie-react-hooks** — Apache 2.0
-- **ts-fsrs** — MIT
-- **lucide-react** — ISC
+### Requirements
 
-## Local Development
+- Node.js 22
+- npm
+
+### Run locally
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) for the public landing
-page, or [http://localhost:3000/app](http://localhost:3000/app) for the
-workspace.
+Open [http://localhost:3000](http://localhost:3000) for the public site or
+[http://localhost:3000/app](http://localhost:3000/app) for the workspace.
 
-For a production-like local preview after building, run `npm start`; it serves
-the static `out/` export at `http://localhost:3000`.
+To configure the canonical site URL or optional Google integrations locally,
+copy `.env.example` to `.env.local` and set the values you need. `.env.local`
+is ignored by Git; do not commit credentials or local environment files.
 
-Run validation locally:
+## Environment variables
+
+These `NEXT_PUBLIC_*` values are included in the static build and are visible to
+site visitors. They are for public configuration—not secrets.
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_SITE_URL` | Canonical public origin. Defaults to `https://jot.komra.in`. |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Google Search Console verification token. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Optional GA4 measurement ID (`G-...`). Analytics loads only after visitor consent. |
+
+Set production values in Cloudflare Pages and rebuild after changing them.
+See [`.env.example`](./.env.example) for the template.
+
+## Development and tests
+
+Useful project commands:
 
 ```bash
-npm run lint
-npm test
+npm run dev       # Start the Next.js development server
+npm run lint      # Run ESLint
+npm test          # Run unit tests
+npm run build     # Build the static site into out/
+npm start         # Preview out/ at http://localhost:3000
+```
+
+Run browser tests against the production static export:
+
+```bash
+npx playwright install chromium   # One-time browser install
 npm run build
-npx playwright install chromium
 npm run test:e2e
 ```
 
-GitHub Actions runs lint, unit tests, the production build, and Chromium browser
-tests on pushes and pull requests. The app uses browser IndexedDB,
-Web Workers, and service workers; browser compatibility should be checked on the
-devices and browsers you plan to support.
+The browser-test server also uses the generated `out/` directory, so build
+before running E2E tests. GitHub Actions runs lint, unit tests, the production
+build, a dependency audit, and Chromium E2E tests on pushes and pull requests.
+The dependency audit is currently non-blocking for upstream transitive
+advisories; review its latest CI output before a release and avoid untested
+breaking dependency changes.
 
-The production dependency audit currently reports high-severity issues in
-transitive packages pulled in through the installed Excalidraw/Mermaid/KaTeX
-tree. CI reports these without blocking deploys because npm currently proposes
-a breaking Excalidraw downgrade as its automatic fix; review the audit output
-and recheck upstream releases before treating those advisories as resolved.
+## Deploy to Cloudflare Pages
 
-## Free Production Deployment on Cloudflare Pages
+Jot Komra uses Next.js static export (`output: "export"`), so there is no
+server-side runtime to configure.
 
-Jot Komra exports purely static HTML/CSS/JS to `out/` (`output: "export"` in `next.config.ts`) and requires zero backend servers, databases, or paid tiers.
+1. Push the repository to GitHub or GitLab and create a Pages project from it.
+2. Set the build configuration:
+   - **Build command:** `npm run build`
+   - **Build output directory:** `out`
+   - **Node.js version:** `22`
+   - **Root directory:** repository root
+3. Add any required environment variables under the project's **Settings →
+   Variables and Secrets**, then deploy.
+4. Add `jot.komra.in` under **Custom domains** and follow Cloudflare's DNS and
+   HTTPS setup.
 
-1. Push this repository to GitHub or GitLab.
-2. In the **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**:
-   - **Framework preset**: `Next.js (Static HTML Export)` (or `None`)
-   - **Build command**: `npm run build`
-   - **Build output directory**: `out`
-3. Deploy — `prebuild` automatically copies self-hosted Excalidraw font assets into `public/excalidraw-assets/fonts/`, and Next.js outputs the complete static bundle into `out/`.
-4. Alternatively, deploy directly from CLI with Wrangler:
-   ```bash
-   npm run build
-   npx wrangler pages deploy out --project-name=komra
-   ```
+Use `npm run build` rather than `npx next build`: the npm lifecycle scripts also
+copy required third-party assets and generate the service-worker precache list.
+For more details, see Cloudflare's guides for
+[Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/),
+[build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/),
+and [custom domains](https://developers.cloudflare.com/pages/configuration/custom-domains/).
+
+For a manual Wrangler deployment, build first and use your existing Pages
+project name in the command:
+
+```bash
+npm run build
+npx wrangler pages deploy out --project-name=komra
+```
+
+The Pages project slug can remain `komra`; the product's public name is **Jot
+Komra**.
 
 ## Search indexing and Google services
 
-The static site includes crawlable About, Privacy, and Terms pages plus
-`/robots.txt` and `/sitemap.xml`. These help search engines discover the public
-pages, but indexing and search ranking are controlled by each search engine and
-cannot be guaranteed.
+The public site includes product information, About, Privacy, and Terms pages,
+plus `/robots.txt` and `/sitemap.xml`. These help search engines discover
+public pages, but indexing and ranking are controlled by each search engine
+and cannot be guaranteed. The workspace at `/app` is intentionally marked
+`noindex`.
 
-Set these variables in the Cloudflare Pages project under **Settings →
-Environment variables** and rebuild:
+After connecting the custom domain:
 
-- `NEXT_PUBLIC_SITE_URL`: the canonical public origin. It defaults to
-  `https://jot.komra.in`; change it if your production domain is different.
-- `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`: the verification token shown by
-  Google Search Console for your URL-prefix property. Leave unset if you do not
-  use Search Console verification.
-- `NEXT_PUBLIC_GA_MEASUREMENT_ID`: your Google Analytics 4 measurement ID
-  (format `G-...`). Leave unset to disable Analytics entirely.
+1. Add `https://jot.komra.in` to
+   [Google Search Console](https://search.google.com/search-console).
+2. Verify ownership and submit `https://jot.komra.in/sitemap.xml`.
+3. If using GA4, set `NEXT_PUBLIC_GA_MEASUREMENT_ID`. Visitors must opt in
+   before Analytics is loaded, and they can change their choice on the Privacy
+   page.
 
-After deploying, add `https://jot.komra.in` (or your configured canonical URL)
-to [Google Search Console](https://search.google.com/search-console), verify
-ownership with the meta-tag method, and submit
-`https://jot.komra.in/sitemap.xml`. For GA4, create a Web data stream and set
-its measurement ID. Analytics is only loaded after a visitor opts in through
-the consent prompt; the Privacy page lets visitors change their choice. These
-integrations require your own Google properties and credentials and are not
-active until configured.
+These Google integrations require your own Google properties and are inactive
+until configured.
 
-The Jot Komra public site is served at `/`; the local-first workspace is at `/app`.
-Workspace data remains in browser storage when you navigate between these
-routes, but clearing browser site data can erase it. Export regular backups
-from **Settings → Storage & Backup**. For support or privacy questions, email
-the project maintainers at <komra.contact@gmail.com>.
+## Workspace data and privacy
 
-IndexedDB is scoped to an exact browser origin. If you have existing Jot Komra
-workspaces on `komra.pages.dev`, open the old origin and export a JSON backup
-before switching to `jot.komra.in`; then import that backup on the new origin.
-Keep the old deployment available until you have confirmed the import.
+Workspace data is stored in IndexedDB for the current browser origin. It is not
+synced between devices or sent to a Jot Komra server. Export regular backups
+from **Settings → Storage & Backup**.
+
+Browser storage does not move when changing domains. If you are switching from
+`komra.pages.dev` to `jot.komra.in`, export a JSON backup on the old site and
+import it on the new one before retiring the old deployment. Keep the old site
+available until you have confirmed the import.
+
+For support or privacy questions, contact
+[komra.contact@gmail.com](mailto:komra.contact@gmail.com).
+
+## Project structure
+
+- `src/app/` — public routes, metadata, sitemap, and robots rules
+- `src/components/` — workspace and shared UI
+- `src/lib/` — workspace data, import/export, and application logic
+- `src/__tests__/` — unit tests
+- `e2e/` — Playwright browser tests
+- `scripts/` — build asset preparation and static preview helpers
+
+## Contributing
+
+See the [contribution guide](./CONTRIBUTING.md) for development setup, testing
+expectations, and pull request guidance.
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+Jot Komra is licensed under the MIT License. See [`LICENSE`](./LICENSE).
